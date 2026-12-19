@@ -35,62 +35,11 @@ if s.count(kprobes_line) != 1:
     raise SystemExit("CONFIG_KPROBES enable line missing or duplicated")
 s = s.replace(kprobes_line, kprobes_line + "\n    -e CONFIG_EXT4_FS \\\\", 1)
 
-old_switch = "\n".join([
-"apply_ksu_switch() {",
-'  if [ "$KSU" = "1" ]; then',
-"    scripts/config --file out/.config \\",
-"      -e KSU \\",
-"      -e KSU_SUSFS \\",
-"      -e KSU_SUSFS_SUS_OVERLAYFS \\",
-"      -e CONFIG_KSU_SUSFS_SUS_SU \\",
-"      -d CONFIG_KPM",
-"  else",
-"    scripts/config --file out/.config -d KSU",
-"  fi",
-"}"
-])
-new_switch = "\n".join([
-"apply_ksu_switch() {",
-'  if [ "$NOVA" = "1" ]; then',
-"    scripts/config --file out/.config \\",
-"      -e CONFIG_KPROBES \\",
-"      -e CONFIG_EXT4_FS \\",
-"      -e CONFIG_KSU \\",
-"      -e CONFIG_KPM \\",
-"      -e CONFIG_KALLSYMS \\",
-"      -e CONFIG_KALLSYMS_ALL",
-'  elif [ "$KSU" = "1" ]; then',
-"    scripts/config --file out/.config \\",
-"      -e KSU \\",
-"      -e KSU_SUSFS \\",
-"      -e KSU_SUSFS_SUS_OVERLAYFS \\",
-"      -e CONFIG_KSU_SUSFS_SUS_SU \\",
-"      -d CONFIG_KPM",
-"  else",
-"    scripts/config --file out/.config -d KSU",
-"  fi",
-"}"
-])
+old_switch = "\n".join(["apply_ksu_switch() {","  if [ \"$KSU\" = \"1\" ]; then","    scripts/config --file out/.config \\","      -e KSU \\","      -e KSU_SUSFS \\","      -e KSU_SUSFS_SUS_OVERLAYFS \\","      -e CONFIG_KSU_SUSFS_SUS_SU \\","      -d CONFIG_KPM","  else","    scripts/config --file out/.config -d KSU","  fi","}"])
+new_switch = "\n".join(["apply_ksu_switch() {","  if [ \"$NOVA\" = \"1\" ]; then","    scripts/config --file out/.config \\","      -e CONFIG_KPROBES \\","      -e CONFIG_EXT4_FS \\","      -e CONFIG_KSU \\","      -e CONFIG_KPM \\","      -e CONFIG_KALLSYMS \\","      -e CONFIG_KALLSYMS_ALL","  elif [ \"$KSU\" = \"1\" ]; then","    scripts/config --file out/.config \\","      -e KSU \\","      -e KSU_SUSFS \\","      -e KSU_SUSFS_SUS_OVERLAYFS \\","      -e CONFIG_KSU_SUSFS_SUS_SU \\","      -d CONFIG_KPM","  else","    scripts/config --file out/.config -d KSU","  fi","}"])
 replace_once(old_switch, new_switch, "Nova config switch")
 
-setup_lines = [
-"setup_nova() {",
-'  echo "[Nova] Integrating SukiSU-Nova main"',
-'  [ -f "$ROOT/SukiSU-Nova-main/kernel/Kconfig" ] || { echo "[Nova] missing SukiSU-Nova kernel/Kconfig"; exit 1; }',
-'  ln -sfn ../SukiSU-Nova-main/kernel "$ROOT/drivers/kernelsu"',
-'  grep -q \\'source "drivers/kernelsu/Kconfig"\\' "$ROOT/drivers/Kconfig" || sed -i \\'/endmenu/i source "drivers/kernelsu/Kconfig"\\' "$ROOT/drivers/Kconfig"',
-'  grep -q \\'obj-$(CONFIG_KSU) += kernelsu/\\' "$ROOT/drivers/Makefile" || echo "obj-$(CONFIG_KSU) += kernelsu/" >> "$ROOT/drivers/Makefile"',
-'  echo "[Nova] Kconfig and Kbuild entries installed"',
-"}",
-"cleanup_nova() {",
-'  echo "[Nova] Removing temporary Nova integration"',
-'  sed -i \\'/source "drivers\\/kernelsu\\/Kconfig"/d\\' "$ROOT/drivers/Kconfig" 2>/dev/null || true',
-'  sed -i \\'/obj-$(CONFIG_KSU) += kernelsu\\//d\\' "$ROOT/drivers/Makefile" 2>/dev/null || true',
-'  rm -f "$ROOT/drivers/kernelsu"',
-'  ln -sfn ../KernelSU/kernel "$ROOT/drivers/kernelsu"',
-"}"
-]
-setup_block = "\n".join(setup_lines) + "\n"
+setup_block = "\n".join(["setup_nova() {","  echo \"[Nova] Integrating SukiSU-Nova main\"","  [ -f \"$ROOT/SukiSU-Nova-main/kernel/Kconfig\" ] || { echo \"[Nova] missing SukiSU-Nova kernel/Kconfig\"; exit 1; }","  ln -sfn ../SukiSU-Nova-main/kernel \"$ROOT/drivers/kernelsu\"","  grep -q 'source \"drivers/kernelsu/Kconfig\"' \"$ROOT/drivers/Kconfig\" || sed -i '/endmenu/i source \"drivers/kernelsu/Kconfig\"' \"$ROOT/drivers/Kconfig\"","  grep -q 'obj-$(CONFIG_KSU) += kernelsu/' \"$ROOT/drivers/Makefile\" || echo \"obj-$(CONFIG_KSU) += kernelsu/\" >> \"$ROOT/drivers/Makefile\"","  echo \"[Nova] Kconfig and Kbuild entries installed\"","}","cleanup_nova() {","  echo \"[Nova] Removing temporary Nova integration\"","  sed -i '/source \"drivers\\/kernelsu\\/Kconfig\"/d' \"$ROOT/drivers/Kconfig\" 2>/dev/null || true","  sed -i '/obj-$(CONFIG_KSU) += kernelsu\\//d' \"$ROOT/drivers/Makefile\" 2>/dev/null || true","  rm -f \"$ROOT/drivers/kernelsu\"","  ln -sfn ../KernelSU/kernel \"$ROOT/drivers/kernelsu\"","}"]) + "\n"
 replace_once("cleanup_ksu() {", setup_block + "cleanup_ksu() {", "insert Nova functions")
 
 old_dispatch = "\n".join([
@@ -122,7 +71,6 @@ verify_lines = "\n".join([
 ])
 replace_once(verify_anchor, verify_lines, "pre-build config verification")
 
-# Linux 4.19 does not define MODULE_IMPORT_NS. Guard only that upstream Nova line.
 nova_init = root / "SukiSU-Nova-main/kernel/core/init.c"
 if not nova_init.is_file():
     raise SystemExit(f"Nova init.c missing: {nova_init}")
