@@ -42,6 +42,25 @@ jobs:
           test -f work/kernel/build_n0kernel.sh
           test -f work/kernel/anykernel-cmi/anykernel.sh
 
+      - name: Locate build script and inspect source layout
+        run: |
+          set -euo pipefail
+          echo "=== Actual build_n0kernel.sh locations ==="
+          find . -maxdepth 4 -type f -name "build_n0kernel.sh" -print
+          SCRIPT="$(find "$GITHUB_WORKSPACE/work/kernel" -maxdepth 4 -type f -name "build_n0kernel.sh" -print -quit)"
+          test -n "$SCRIPT"
+          echo "=== Script path ==="
+          readlink -f "$SCRIPT"
+          echo "=== Script header and usage ==="
+          sed -n '1,110p' "$SCRIPT"
+          echo "=== Source root and AnyKernel3 paths ==="
+          cd "$GITHUB_WORKSPACE/work/kernel"
+          pwd
+          test "$(readlink -f "$SCRIPT")" = "$(pwd)/build_n0kernel.sh"
+          find . -maxdepth 3 -type f -path "*/anykernel*/anykernel.sh" -print
+          test -f anykernel-cmi/anykernel.sh
+          echo "Confirmed local package template: $(readlink -f anykernel-cmi)"
+
       - name: Fetch SukiSU Nova
         run: |
           git clone --depth=1 --branch main \
@@ -60,8 +79,18 @@ jobs:
         env:
           STRICT_WARNINGS: '1'
         run: |
-          set -o pipefail
-          bash build_n0kernel.sh cmi --nova --local-ak3 2>&1 | tee build_ci_nova.log
+          set -euo pipefail
+          echo "=== Compile working directory ==="
+          pwd
+          SCRIPT="$(find "$GITHUB_WORKSPACE/work/kernel" -maxdepth 4 -type f -name "build_n0kernel.sh" -print -quit)"
+          test -n "$SCRIPT"
+          test "$(readlink -f "$SCRIPT")" = "$(pwd)/build_n0kernel.sh"
+          echo "=== Build script usage ==="
+          bash "$SCRIPT" --help | sed -n '1,55p'
+          echo "=== AnyKernel3 template ==="
+          test -f "$(pwd)/anykernel-cmi/anykernel.sh"
+          readlink -f anykernel-cmi/anykernel.sh
+          bash "$SCRIPT" cmi --nova --local-ak3 2>&1 | tee build_ci_nova.log
 
       - name: Upload kernel ZIP and build evidence
         if: always()
