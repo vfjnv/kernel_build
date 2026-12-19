@@ -1,0 +1,78 @@
+name: Build N0kernel cmi with SukiSU Nova
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-cmi-nova.yml'
+      - 'ci/enable-nova.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-cmi:
+    name: cmi / Linux 4.19.246 / SukiSU Nova
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout build workflow
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential git curl wget bison flex zip unzip bc cpio \
+            libssl-dev libelf-dev libncurses-dev ccache lz4 \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            u-boot-tools xz-utils zlib1g-dev zstd libzstd-dev \
+            python3 python3-yaml device-tree-compiler
+
+      - name: Fetch exact N0kernel source snapshot
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fL --retry 5 --retry-delay 3 \
+            "https://github.com/mmxdxmm/N0kernel/archive/702958a6194f4241fcef2ef54382b4f2b38de8e4.zip" \
+            -o work/n0kernel-source.zip
+          unzip -q work/n0kernel-source.zip -d work
+          mv work/N0kernel-702958a6194f4241fcef2ef54382b4f2b38de8e4 work/kernel
+          test -f work/kernel/build_n0kernel.sh
+          test -f work/kernel/anykernel-cmi/anykernel.sh
+
+      - name: Fetch SukiSU Nova
+        run: |
+          git clone --depth=1 --branch main \
+            https://github.com/SukiSU-Nova/SukiSU-Nova.git \
+            work/kernel/SukiSU-Nova-main
+          test -f work/kernel/SukiSU-Nova-main/kernel/Kconfig
+          test -f work/kernel/SukiSU-Nova-main/kernel/Kbuild
+
+      - name: Integrate Nova into original build script
+        run: |
+          chmod +x ci/enable-nova.sh
+          ci/enable-nova.sh
+
+      - name: Compile cmi and create AnyKernel3 ZIP
+        working-directory: work/kernel
+        env:
+          STRICT_WARNINGS: '1'
+        run: |
+          set -o pipefail
+          bash build_n0kernel.sh cmi --nova --local-ak3 2>&1 | tee build_ci_nova.log
+
+      - name: Upload kernel ZIP and build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N0kernel-cmi-SukiSU-Nova
+          path: |
+            work/kernel/N0kernel_cmi_sukisu-nova_*_anykernel3.zip
+            work/kernel/build_cmi_sukisu-nova.log
+            work/kernel/build_ci_nova.log
+            work/kernel/build_out/cmi_sukisu-nova/.config
+            work/kernel/build_out/cmi_sukisu-nova/System.map
+          if-no-files-found: warn
+          retention-days: 14
