@@ -110,11 +110,11 @@ jobs:
         if: always()
         run: |
           mkdir -p work/kernel/ci-artifacts
-          find work/kernel -type f \\( -name '*.zip' -o -name '.config' -o -name 'System.map' \\
-            -o -name 'build_cmi_sukisu-nova.log' -o -name 'build_ci_nova.log' \\) \\
-            ! -path 'work/kernel/ci-artifacts/*' -exec cp --parents '{}' work/kernel/ci-artifacts/ \\;
+          find work/kernel -type f \( -name '*.zip' -o -name '.config' -o -name 'System.map' \
+            -o -name 'build_cmi_sukisu-nova.log' -o -name 'build_ci_nova.log' \) \
+            ! -path 'work/kernel/ci-artifacts/*' -exec cp --parents '{}' work/kernel/ci-artifacts/ \;
           echo "=== Collected artifact files ==="
-          find work/kernel/ci-artifacts -type f -printf '%p (%s bytes)\\n' || true
+          find work/kernel/ci-artifacts -type f -printf '%p (%s bytes)\n' || true
 
       - name: Upload kernel ZIP and build evidence
         if: always()
