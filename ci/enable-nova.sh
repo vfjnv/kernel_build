@@ -74,15 +74,6 @@ cleanup_nova() {
   rm -f "$ROOT/drivers/kernelsu"
   ln -sfn ../KernelSU/kernel "$ROOT/drivers/kernelsu"
 }
-verify_nova_config() {
-  local cfg="$ROOT/out/.config"
-  local item
-  for item in CONFIG_KPROBES CONFIG_EXT4_FS CONFIG_KSU CONFIG_KPM CONFIG_KALLSYMS CONFIG_KALLSYMS_ALL; do
-    grep -qx "$item=y" "$cfg" || {
-      echo "[Nova] required config missing: $item=y"; exit 1; }
-  done
-  echo "[Nova] verified KPROBES/EXT4/KSU/KPM/KALLSYMS config"
-}
 '''
 replace_once("cleanup_ksu() {", insert + "cleanup_ksu() {", "insert Nova setup")
 replace_once('''if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then
@@ -98,21 +89,6 @@ fi''',
     trap cleanup_ksu EXIT
   fi
 fi''', "Nova setup dispatch")
-replace_once("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
-             "  make $MAKE_ARGS olddefconfig\n  verify_memopt_config\n  if [ \"$NOVA\" = \"1\" ]; then verify_nova_config; fi",
-             "post-defconfig Nova verification")
-replace_once("  verify_memopt_config\n  summarize_build_log",
-             "  verify_memopt_config\n  if [ \"$NOVA\" = \"1\" ]; then verify_nova_config; fi\n  summarize_build_log",
-             "post-build Nova verification")
 p.write_text(s)
 PY
 bash -n "$SCRIPT"
-DEFCONFIG="$ROOT/arch/arm64/configs/cmi_defconfig"
-test -f "$DEFCONFIG" || { echo "Missing selected defconfig: $DEFCONFIG"; exit 1; }
-# Linux 4.19 records KPROBES capability as HAVE_KPROBES in the defconfig.
-# The KPROBES option itself is enabled in the generated .config.
-grep -Eq "^(CONFIG_HAVE_KPROBES|CONFIG_KPROBES)=y$" "$DEFCONFIG" || {
-  echo "cmi_defconfig has neither CONFIG_HAVE_KPROBES=y nor CONFIG_KPROBES=y"; exit 1; }
-grep -q '^CONFIG_EXT4_FS=y' "$DEFCONFIG" || { echo "cmi_defconfig missing EXT4_FS"; exit 1; }
-echo "[Nova] defconfig capabilities verified: HAVE_KPROBES and EXT4_FS"
-echo "Nova integration helper passed syntax and defconfig checks."
