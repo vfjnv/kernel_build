@@ -53,7 +53,7 @@ jobs:
       - name: Integrate Nova into original build script
         run: |
           chmod +x ci/enable-nova.sh
-          ci/enable-nova.sh
+          KERNEL_ROOT="$GITHUB_WORKSPACE/work/kernel" ci/enable-nova.sh
 
       - name: Compile cmi and create AnyKernel3 ZIP
         working-directory: work/kernel
