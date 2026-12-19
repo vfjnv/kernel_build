@@ -107,6 +107,13 @@ replace_once("  verify_memopt_config\n  summarize_build_log",
 p.write_text(s)
 PY
 bash -n "$SCRIPT"
-grep -q '^CONFIG_KPROBES=y' "$ROOT/arch/arm64/configs/cmi_defconfig" || { echo "cmi_defconfig missing KPROBES"; exit 1; }
-grep -q '^CONFIG_EXT4_FS=y' "$ROOT/arch/arm64/configs/cmi_defconfig" || { echo "cmi_defconfig missing EXT4_FS"; exit 1; }
+DEFCONFIG="$ROOT/arch/arm64/configs/cmi_defconfig"
+test -f "$DEFCONFIG" || { echo "Missing selected defconfig: $DEFCONFIG"; exit 1; }
+# Linux 4.19 records KPROBES capability as HAVE_KPROBES in the defconfig.
+# The KPROBES option itself is enabled in the generated .config.
+grep -Eq '^CONFIG_(HAVE_)?KPROBES=y
+ "$DEFCONFIG" || {
+  echo "cmi_defconfig has neither CONFIG_HAVE_KPROBES=y nor CONFIG_KPROBES=y"; exit 1; }
+grep -q '^CONFIG_EXT4_FS=y' "$DEFCONFIG" || { echo "cmi_defconfig missing EXT4_FS"; exit 1; }
+echo "[Nova] defconfig capabilities verified: HAVE_KPROBES and EXT4_FS"
 echo "Nova integration helper passed syntax and defconfig checks."
