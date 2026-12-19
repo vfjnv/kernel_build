@@ -106,16 +106,21 @@ jobs:
           readlink -f anykernel-cmi/anykernel.sh
           bash "$SCRIPT" cmi --nova --local-ak3 2>&1 | tee build_ci_nova.log
 
+      - name: Collect kernel ZIP and build evidence
+        if: always()
+        run: |
+          mkdir -p work/kernel/ci-artifacts
+          find work/kernel -type f \\( -name '*.zip' -o -name '.config' -o -name 'System.map' \\
+            -o -name 'build_cmi_sukisu-nova.log' -o -name 'build_ci_nova.log' \\) \\
+            ! -path 'work/kernel/ci-artifacts/*' -exec cp --parents '{}' work/kernel/ci-artifacts/ \\;
+          echo "=== Collected artifact files ==="
+          find work/kernel/ci-artifacts -type f -printf '%p (%s bytes)\\n' || true
+
       - name: Upload kernel ZIP and build evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: N0kernel-cmi-SukiSU-Nova
-          path: |
-            work/kernel/N0kernel_cmi_sukisu-nova_*_anykernel3.zip
-            work/kernel/build_cmi_sukisu-nova.log
-            work/kernel/build_ci_nova.log
-            work/kernel/build_out/cmi_sukisu-nova/.config
-            work/kernel/build_out/cmi_sukisu-nova/System.map
+          path: work/kernel/ci-artifacts/
           if-no-files-found: warn
           retention-days: 14
