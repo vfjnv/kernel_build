@@ -74,19 +74,33 @@ jobs:
           chmod +x ci/enable-nova.sh
           KERNEL_ROOT="$GITHUB_WORKSPACE/work/kernel" ci/enable-nova.sh
 
+      - name: Trace original cmi defconfig generation
+        working-directory: work/kernel
+        run: |
+          set -x
+          set -e
+          echo "=== build_n0kernel.sh: first 80 lines ==="
+          head -n 80 build_n0kernel.sh
+          echo "=== Current kernel source directory ==="
+          ls -la
+          echo "=== Original script's cmi defconfig command ==="
+          make ARCH=arm64 SUBARCH=arm64 O=out LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CLANG_TRIPLE=aarch64-linux-gnu- cmi_defconfig
+          echo "=== Generated config: KPROBES and EXT4_FS ==="
+          grep -E '^(CONFIG_KPROBES|CONFIG_EXT4_FS)=' out/.config || true
+
       - name: Compile cmi and create AnyKernel3 ZIP
         working-directory: work/kernel
         env:
           STRICT_WARNINGS: '1'
         run: |
-          set -euo pipefail
+          set -x
+          set -e
+          set -o pipefail
           echo "=== Compile working directory ==="
           pwd
           SCRIPT="$(find "$GITHUB_WORKSPACE/work/kernel" -maxdepth 4 -type f -name "build_n0kernel.sh" -print -quit)"
           test -n "$SCRIPT"
           test "$(readlink -f "$SCRIPT")" = "$(pwd)/build_n0kernel.sh"
-          echo "=== Build script usage ==="
-          bash "$SCRIPT" --help | sed -n '1,55p'
           echo "=== AnyKernel3 template ==="
           test -f "$(pwd)/anykernel-cmi/anykernel.sh"
           readlink -f anykernel-cmi/anykernel.sh
