@@ -1,42 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="\${KERNEL_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 SCRIPT="$ROOT/build_n0kernel.sh"
+test -f "$SCRIPT" || { echo "build_n0kernel.sh not found under $ROOT"; exit 1; }
 python3 - "$SCRIPT" <<'PY'
 from pathlib import Path
 import sys
-
 p = Path(sys.argv[1])
 s = p.read_text()
-
 def replace_once(old, new, label):
     global s
     n = s.count(old)
     if n != 1:
         raise SystemExit(f"{label}: expected one match, got {n}")
     s = s.replace(old, new, 1)
-
-replace_once(
-    "KSU=0; PACK_ONLY=0; LOCAL_AK3=0",
-    "KSU=0; NOVA=0; PACK_ONLY=0; LOCAL_AK3=0",
-    "option state",
-)
-replace_once(
-    "    --ksu)       KSU=1;;",
-    "    --ksu)       KSU=1;;\n    --nova)      KSU=1; NOVA=1;;",
-    "nova option",
-)
-replace_once(
-    'OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
-    'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi',
-    "output suffix",
-)
-replace_once(
-    "    -d CONFIG_KPROBES \\",
-    "    -e CONFIG_KPROBES \\",
-    "keep KPROBES enabled",
-)
-
+replace_once("KSU=0; PACK_ONLY=0; LOCAL_AK3=0",
+             "KSU=0; NOVA=0; PACK_ONLY=0; LOCAL_AK3=0", "option state")
+replace_once("    --ksu)       KSU=1;;",
+             "    --ksu)       KSU=1;;\n    --nova)      KSU=1; NOVA=1;;", "nova option")
+replace_once('OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
+             'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi',
+             "output suffix")
+replace_once("    -d CONFIG_KPROBES \\",
+             "    -e CONFIG_KPROBES \\", "keep KPROBES enabled")
 old_switch = '''apply_ksu_switch() {
   if [ "$KSU" = "1" ]; then
     scripts/config --file out/.config \\
@@ -70,7 +56,6 @@ new_switch = '''apply_ksu_switch() {
   fi
 }'''
 replace_once(old_switch, new_switch, "Nova config switch")
-
 insert = '''setup_nova() {
   echo "[Nova] Integrating SukiSU-Nova main"
   [ -f "$ROOT/SukiSU-Nova-main/kernel/Kconfig" ] || {
@@ -82,7 +67,6 @@ insert = '''setup_nova() {
     printf '\\nobj-$(CONFIG_KSU) += kernelsu/\\n' >> "$ROOT/drivers/Makefile"
   echo "[Nova] Kconfig and Kbuild entries installed"
 }
-
 cleanup_nova() {
   echo "[Nova] Removing temporary integration links"
   sed -i '/source "drivers\\/kernelsu\\/Kconfig"/d' "$ROOT/drivers/Kconfig" 2>/dev/null || true
@@ -90,7 +74,6 @@ cleanup_nova() {
   rm -f "$ROOT/drivers/kernelsu"
   ln -sfn ../KernelSU/kernel "$ROOT/drivers/kernelsu"
 }
-
 verify_nova_config() {
   local cfg="$ROOT/out/.config"
   local item
@@ -100,19 +83,13 @@ verify_nova_config() {
   done
   echo "[Nova] verified KPROBES/EXT4/KSU/KPM/KALLSYMS config"
 }
-
 '''
-replace_once(
-    "cleanup_ksu() {",
-    insert + "cleanup_ksu() {",
-    "insert Nova setup",
-)
-
-old_main = '''if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then
+replace_once("cleanup_ksu() {", insert + "cleanup_ksu() {", "insert Nova setup")
+replace_once('''if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then
   setup_ksu
   trap cleanup_ksu EXIT
-fi'''
-new_main = '''if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then
+fi''',
+'''if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then
   if [ "$NOVA" = "1" ]; then
     setup_nova
     trap cleanup_nova EXIT
@@ -120,25 +97,16 @@ new_main = '''if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then
     setup_ksu
     trap cleanup_ksu EXIT
   fi
-fi'''
-replace_once(old_main, new_main, "Nova setup dispatch")
-
-replace_once(
-    "  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
-    "  make $MAKE_ARGS olddefconfig\n  verify_memopt_config\n  if [ \"$NOVA\" = \"1\" ]; then verify_nova_config; fi",
-    "post-defconfig Nova verification",
-)
-replace_once(
-    "  verify_memopt_config\n  summarize_build_log",
-    "  verify_memopt_config\n  if [ \"$NOVA\" = \"1\" ]; then verify_nova_config; fi\n  summarize_build_log",
-    "post-build Nova verification",
-)
-
+fi''', "Nova setup dispatch")
+replace_once("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
+             "  make $MAKE_ARGS olddefconfig\n  verify_memopt_config\n  if [ \"$NOVA\" = \"1\" ]; then verify_nova_config; fi",
+             "post-defconfig Nova verification")
+replace_once("  verify_memopt_config\n  summarize_build_log",
+             "  verify_memopt_config\n  if [ \"$NOVA\" = \"1\" ]; then verify_nova_config; fi\n  summarize_build_log",
+             "post-build Nova verification")
 p.write_text(s)
 PY
 bash -n "$SCRIPT"
-grep -q 'CONFIG_KPROBES=y' "$ROOT/arch/arm64/configs/cmi_defconfig" || {
-  echo "cmi_defconfig does not explicitly enable CONFIG_KPROBES"; exit 1; }
-grep -q 'CONFIG_EXT4_FS=y' "$ROOT/arch/arm64/configs/cmi_defconfig" || {
-  echo "cmi_defconfig does not explicitly enable CONFIG_EXT4_FS"; exit 1; }
-echo "Nova CI preparation passed shell syntax and defconfig checks."
+grep -q '^CONFIG_KPROBES=y' "$ROOT/arch/arm64/configs/cmi_defconfig" || { echo "cmi_defconfig missing KPROBES"; exit 1; }
+grep -q '^CONFIG_EXT4_FS=y' "$ROOT/arch/arm64/configs/cmi_defconfig" || { echo "cmi_defconfig missing EXT4_FS"; exit 1; }
+echo "Nova integration helper passed syntax and defconfig checks."
