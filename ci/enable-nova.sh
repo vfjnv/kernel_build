@@ -61,6 +61,20 @@ insert = '''setup_nova() {
   [ -f "$ROOT/SukiSU-Nova-main/kernel/Kconfig" ] || {
     echo "[Nova] missing SukiSU-Nova kernel/Kconfig"; exit 1; }
   ln -sfn ../SukiSU-Nova-main/kernel "$ROOT/drivers/kernelsu"
+  # Linux 4.19 predates symbol namespace imports. Keep the import on newer
+  # kernels, but compile cleanly when MODULE_IMPORT_NS is unavailable.
+  python3 - "$ROOT/drivers/kernelsu/core/init.c" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text()
+line = "MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);"
+if s.count(line) != 1:
+    raise SystemExit(f"Nova namespace import: expected one exact line in {p}, got {s.count(line)}")
+s = s.replace(line, "#ifdef MODULE_IMPORT_NS\\n" + line + "\\n#endif", 1)
+p.write_text(s)
+print(f"[Nova] guarded MODULE_IMPORT_NS for legacy kernel compatibility: {p}")
+PY
   grep -q 'source "drivers/kernelsu/Kconfig"' "$ROOT/drivers/Kconfig" || \\
     sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' "$ROOT/drivers/Kconfig"
   grep -q 'obj-$(CONFIG_KSU) += kernelsu/' "$ROOT/drivers/Makefile" || \\
