@@ -71,7 +71,7 @@ s = p.read_text()
 line = "MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);"
 if s.count(line) != 1:
     raise SystemExit(f"Nova namespace import: expected one exact line in {p}, got {s.count(line)}")
-s = s.replace(line, "#ifdef MODULE_IMPORT_NS\\n" + line + "\\n#endif", 1)
+s = s.replace(line, "#ifdef MODULE_IMPORT_NS\n" + line + "\n#endif", 1)
 p.write_text(s)
 print(f"[Nova] guarded MODULE_IMPORT_NS for legacy kernel compatibility: {p}")
 PY
