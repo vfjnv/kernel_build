@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="\${KERNEL_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+ROOT="${KERNEL_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 SCRIPT="$ROOT/build_n0kernel.sh"
 test -f "$SCRIPT" || { echo "build_n0kernel.sh not found under $ROOT"; exit 1; }
 python3 - "$SCRIPT" <<'PY'
