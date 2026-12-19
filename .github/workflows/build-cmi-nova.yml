@@ -104,17 +104,71 @@ jobs:
           echo "=== AnyKernel3 template ==="
           test -f "$(pwd)/anykernel-cmi/anykernel.sh"
           readlink -f anykernel-cmi/anykernel.sh
+          echo "=== Force a fresh Nova build; discard any previous Nova output ==="
+          rm -rf build_out/cmi_sukisu-nova
+          rm -f N0kernel_cmi_sukisu-nova_*_anykernel3.zip
           bash "$SCRIPT" cmi --nova --local-ak3 2>&1 | tee build_ci_nova.log
+          test -s build_out/cmi_sukisu-nova/Image
+          test -s build_out/cmi_sukisu-nova/dtb
+          grep -qx "CONFIG_KPROBES=y" build_out/cmi_sukisu-nova/.config
+          grep -qx "CONFIG_EXT4_FS=y" build_out/cmi_sukisu-nova/.config
+          grep -qx "CONFIG_KSU=y" build_out/cmi_sukisu-nova/.config
 
       - name: Collect kernel ZIP and build evidence
         if: always()
+        working-directory: work/kernel
         run: |
-          mkdir -p work/kernel/ci-artifacts
-          find work/kernel -type f \( -name '*.zip' -o -name '.config' -o -name 'System.map' \
-            -o -name 'build_cmi_sukisu-nova.log' -o -name 'build_ci_nova.log' \) \
-            ! -path 'work/kernel/ci-artifacts/*' -exec cp --parents '{}' work/kernel/ci-artifacts/ \;
-          echo "=== Collected artifact files ==="
-          find work/kernel/ci-artifacts -type f -printf '%p (%s bytes)\n' || true
+          set -x
+          set -e
+          echo "=== Kernel workspace before collection ==="
+          pwd
+          ls -la
+          echo "=== out directory ZIP and Image candidates ==="
+          if [ -d out ]; then
+            find out -name "*.zip" -o -name "Image*"
+          else
+            echo "out/ does not exist"
+          fi
+          echo "=== Fresh Nova build_out candidates ==="
+          ls -la build_out/cmi_sukisu-nova || true
+          mkdir -p ci-artifacts
+          ZIP_FOUND=0
+          for f in N0kernel_cmi_sukisu-nova_*_anykernel3.zip; do
+            if [ -f "$f" ]; then
+              cp "$f" ci-artifacts/
+              ZIP_FOUND=1
+            fi
+          done
+          for f in build_ci_nova.log build_cmi_sukisu-nova.log; do
+            if [ -f "$f" ]; then cp "$f" ci-artifacts/; fi
+          done
+          if [ -s build_out/cmi_sukisu-nova/Image ]; then cp build_out/cmi_sukisu-nova/Image ci-artifacts/Image; fi
+          if [ -s build_out/cmi_sukisu-nova/dtb ]; then cp build_out/cmi_sukisu-nova/dtb ci-artifacts/dtb; fi
+          if [ -s build_out/cmi_sukisu-nova/.config ]; then cp build_out/cmi_sukisu-nova/.config ci-artifacts/config; fi
+          if [ -s build_out/cmi_sukisu-nova/System.map ]; then cp build_out/cmi_sukisu-nova/System.map ci-artifacts/System.map; fi
+          if [ "$ZIP_FOUND" -eq 0 ] && [ -s build_out/cmi_sukisu-nova/Image ] && [ -s build_out/cmi_sukisu-nova/dtb ]; then
+            grep -qx "CONFIG_KPROBES=y" build_out/cmi_sukisu-nova/.config
+            grep -qx "CONFIG_EXT4_FS=y" build_out/cmi_sukisu-nova/.config
+            echo "=== Build AnyKernel3 ZIP from the freshly compiled Nova Image ==="
+            rm -rf ci-ak3-stage
+            mkdir ci-ak3-stage
+            cp -a anykernel-cmi/. ci-ak3-stage/
+            cp build_out/cmi_sukisu-nova/Image ci-ak3-stage/Image
+            cp build_out/cmi_sukisu-nova/dtb ci-ak3-stage/dtb
+            (cd ci-ak3-stage && zip -r "../ci-artifacts/N0kernel_cmi_sukisu-nova_${GITHUB_RUN_NUMBER}_anykernel3.zip" .)
+            rm -rf ci-ak3-stage
+          fi
+          echo "=== Final artifact files ==="
+          ls -la ci-artifacts
+          find ci-artifacts -type f -print
+          if ls ci-artifacts/*anykernel3.zip >/dev/null 2>&1; then
+            for f in ci-artifacts/*anykernel3.zip; do
+              echo "=== AK3 archive listing: $f ==="
+              unzip -l "$f"
+            done
+          else
+            echo "WARNING: no AnyKernel3 ZIP was collected"
+          fi
 
       - name: Upload kernel ZIP and build evidence
         if: always()
