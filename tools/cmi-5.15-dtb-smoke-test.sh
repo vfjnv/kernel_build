@@ -172,20 +172,18 @@ s += """
 		};
 	};
 
-	panel@0 {
-		j1s_panel: panel@0 {
-			compatible = "xiaomi,cmi-j1s-42-02-02";
-			reg = <0>;
-			mi,panel-id = /bits/ 64 <0x4A315300420202>;
-			reset-gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
-			te-gpios = <&tlmm 66 GPIO_ACTIVE_HIGH>;
-			vddio-supply = <&vreg_l14a_1p8>;
-			vci-supply = <&display_panel_vci>;
+	j1s_panel: panel@0 {
+		compatible = "xiaomi,cmi-j1s-42-02-02";
+		reg = <0>;
+		mi,panel-id = /bits/ 64 <0x4A315300420202>;
+		reset-gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
+		te-gpios = <&tlmm 66 GPIO_ACTIVE_HIGH>;
+		vddio-supply = <&vreg_l14a_1p8>;
+		vci-supply = <&display_panel_vci>;
 
-			port {
-				j1s_in: endpoint {
-					remote-endpoint = <&dsi0_out>;
-				};
+		port {
+			j1s_in: endpoint {
+				remote-endpoint = <&dsi0_out>;
 			};
 		};
 	};
