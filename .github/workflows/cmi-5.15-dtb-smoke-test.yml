@@ -33,6 +33,7 @@ jobs:
           name: CMI-5.15-DTB-SCAFFOLD-NOT-FLASHABLE
           path: |
             out/cmi-5.15.dtb
+            out/cmi-5.15-sym.dtb
             out/cmi-5.15.dts
             out/cmi-5.15-built.dts
             out/SHA256SUMS.txt
