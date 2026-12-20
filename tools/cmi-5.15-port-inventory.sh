@@ -64,3 +64,5 @@ report=CMI-5.15-PORT-INVENTORY.md
 } > "$report"
 
 cat "$report"
+
+# Inventory script revision: 2026-12-20.
