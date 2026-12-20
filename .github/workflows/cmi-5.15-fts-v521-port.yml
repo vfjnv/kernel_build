@@ -1,15 +1,7 @@
-name: CMI 5.15 FTS V521 driver port smoke test
+name: Legacy CMI 5.15 vendor FTS V521 port experiment (superseded)
 
 on:
-  push:
-    branches: [cmi-5.15-port-preflight]
-    paths:
-      - tools/cmi-5.15-fts-v521-smoke-test.sh
-      - .github/workflows/cmi-5.15-fts-v521-port.yml
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   fts-v521-build:
