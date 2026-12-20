@@ -1,0 +1,35 @@
+name: CMI 5.15 FTS V521 driver port smoke test
+
+on:
+  push:
+    branches: [cmi-5.15-port-preflight]
+    paths:
+      - tools/cmi-5.15-fts-v521-smoke-test.sh
+      - .github/workflows/cmi-5.15-fts-v521-port.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fts-v521-build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout build scripts
+        uses: actions/checkout@v4
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev clang lld llvm python3 curl git unzip
+
+      - name: Import and compile CMI FTS V521 driver
+        run: bash tools/cmi-5.15-fts-v521-smoke-test.sh
+
+      - name: Upload FTS V521 port log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CMI-5.15-FTS-V521-PORT-LOG-NOT-FLASHABLE
+          path: out/fts-v521-port-build.log
+          if-no-files-found: warn
