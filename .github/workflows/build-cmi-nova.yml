@@ -95,12 +95,12 @@ jobs:
         run: |
           set -euxo pipefail
           pwd
-          grep -F -- 'pattern_extras = r' ci/enable-nova.sh
+          grep -F -- 'print("[Nova] Original apply_config_extras():")' ci/enable-nova.sh
           grep -F -- '--enable KPROBES' ci/enable-nova.sh
-          grep -F -- '--enable KALLSYMS_ALL' ci/enable-nova.sh
+          grep -F -- '--enable EXT4_FS' ci/enable-nova.sh
           grep -F -- '--disable KPM' ci/enable-nova.sh
           ! grep -F -- '-d CONFIG_KPROBES' ci/enable-nova.sh
-          ! grep -F -- '--enable CONFIG_KPROBES' ci/enable-nova.sh
+          ! grep -F -- '-e CONFIG_' ci/enable-nova.sh
 
       - name: Integrate Nova into original build script
         run: |
@@ -110,6 +110,10 @@ jobs:
           git status --short --branch
           chmod +x ci/enable-nova.sh
           bash ci/enable-nova.sh
+          if ! bash -n work/kernel/build_n0kernel.sh; then
+            echo "ERROR: bash -n build_n0kernel.sh failed" >&2
+            exit 1
+          fi
           echo "=== patched build script Nova hooks ==="
           grep -nE -- '--nova|NOVA=|CONFIG_KPROBES|CONFIG_EXT4_FS|setup_nova|cleanup_nova' work/kernel/build_n0kernel.sh
           bash -n work/kernel/build_n0kernel.sh
