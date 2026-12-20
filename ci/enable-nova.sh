@@ -32,8 +32,6 @@ rep('OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
     'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi', "Nova suffix")
 rep("apply_config_extras() {\n  scripts/config --file out/.config \\\n",
     'apply_config_extras() {\n  if [ "$NOVA" = "1" ]; then\n    scripts/config --file out/.config -e CONFIG_MODULES -e CONFIG_KPROBES -e CONFIG_EXT4_FS\n  else\n    scripts/config --file out/.config -d CONFIG_KPROBES\n  fi\n  scripts/config --file out/.config \\\n', "KPROBES mode switch")
-rep("    -d CONFIG_KPROBES \\\n", "    # Nova KPROBES is force-enabled after olddefconfig.\\n", "remove unconditional KPROBES disable")
-
 old_switch = r'''apply_ksu_switch() {
   if [ "$KSU" = "1" ]; then
     scripts/config --file out/.config \
@@ -121,7 +119,17 @@ rep("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
     ./scripts/config --file out/.config --enable MODULES --enable KPROBES --enable EXT4_FS --enable KALLSYMS --enable KALLSYMS_ALL --disable KPM
     make $MAKE_ARGS olddefconfig
     echo "[Nova] Final required config:"
-    grep -E '^(CONFIG_(MODULES|KPROBES|EXT4_FS|KSU|KALLSYMS|KALLSYMS_ALL)=y|# CONFIG_KPM is not set)
+    grep -E "^(CONFIG_(MODULES|KPROBES|EXT4_FS|KSU|KALLSYMS|KALLSYMS_ALL)=y|# CONFIG_KPM is not set)$" out/.config
+    grep -qx "CONFIG_MODULES=y" out/.config || { echo "[Nova] CONFIG_MODULES is not y"; exit 1; }
+    grep -qx "CONFIG_KPROBES=y" out/.config || { echo "[Nova] CONFIG_KPROBES is not y"; exit 1; }
+    grep -qx "CONFIG_EXT4_FS=y" out/.config || { echo "[Nova] CONFIG_EXT4_FS is not y"; exit 1; }
+    grep -qx "CONFIG_KSU=y" out/.config || { echo "[Nova] CONFIG_KSU is not y"; exit 1; }
+    grep -qx "CONFIG_KALLSYMS=y" out/.config || { echo "[Nova] CONFIG_KALLSYMS is not y"; exit 1; }
+    grep -qx "CONFIG_KALLSYMS_ALL=y" out/.config || { echo "[Nova] CONFIG_KALLSYMS_ALL is not y"; exit 1; }
+    grep -qx "# CONFIG_KPM is not set" out/.config || { echo "[Nova] CONFIG_KPM unexpectedly enabled"; exit 1; }
+  fi
+  verify_memopt_config
+''' , "post-olddefconfig final force and verification")
 script.write_text(s)
 
 # Nova KPM defaults to y upstream; make the safe non-KPM build the explicit default.
