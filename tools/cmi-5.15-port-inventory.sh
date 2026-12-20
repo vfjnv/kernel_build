@@ -6,8 +6,10 @@ TARGET_REF="630f471da31de581bc8651b90088ee3e6fd214207f7c06e053ef82edb27d1c3d"
 DONOR_REPO="CLCWP/new_kernel_sm8250_mod"
 
 mkdir -p work
-git clone "https://github.com/${TARGET_REPO}.git" work/target
-git -C work/target checkout "$TARGET_REF"
+curl -fL --retry 5 --retry-delay 3 "https://codeload.github.com/${TARGET_REPO}/zip/${TARGET_REF}" -o work/target.zip
+unzip -q work/target.zip -d work/target-unpacked
+target_dir=$(find work/target-unpacked -mindepth 1 -maxdepth 1 -type d | head -1)
+mv "$target_dir" work/target
 git clone --depth=1 "https://github.com/${DONOR_REPO}.git" work/donor
 
 target=work/target
