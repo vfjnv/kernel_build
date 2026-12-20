@@ -6,7 +6,8 @@ TARGET_REF="630f471da31de581bc8651b90088ee3e6fd214207f7c06e053ef82edb27d1c3d"
 DONOR_REPO="CLCWP/new_kernel_sm8250_mod"
 
 mkdir -p work
-git clone --depth=1 "https://github.com/${TARGET_REPO}.git" work/target
+git clone "https://github.com/${TARGET_REPO}.git" work/target
+git -C work/target checkout "$TARGET_REF"
 git clone --depth=1 "https://github.com/${DONOR_REPO}.git" work/donor
 
 target=work/target
