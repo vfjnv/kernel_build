@@ -5,6 +5,7 @@ TARGET_REPO="ClEirayiya/MI10U_5.15"
 TARGET_REF="630f471da31de581bc8651b90088ee3e6fd214207f7c06e053ef82edb27d1c3d"
 
 mkdir -p work
+# Rebuild the CMI board-ID and hall-switch scaffold from the current 5.15 base.
 curl -fL --retry 5 "https://codeload.github.com/${TARGET_REPO}/zip/${TARGET_REF}" -o work/target.zip
 unzip -q work/target.zip -d work/target-unpacked
 mv "$(find work/target-unpacked -mindepth 1 -maxdepth 1 -type d | head -1)" work/kernel
