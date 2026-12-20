@@ -1,0 +1,40 @@
+name: CMI 5.15 mainline DTS scaffold build (NOT FLASHABLE)
+
+on:
+  push:
+    branches: [cmi-5.15-port-preflight]
+    paths:
+      - 'tools/cmi-5.15-dtb-smoke-test.sh'
+      - '.github/workflows/cmi-5.15-dtb-smoke-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dts-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout build scripts
+        uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev gcc-aarch64-linux-gnu device-tree-compiler
+      - name: Generate and compile CMI-labelled mainline DTS scaffold
+        run: |
+          set -euxo pipefail
+          bash tools/cmi-5.15-dtb-smoke-test.sh | tee cmi-dts-build.log
+      - name: Upload compile-only scaffold
+        uses: actions/upload-artifact@v4
+        with:
+          name: CMI-5.15-DTB-SCAFFOLD-NOT-FLASHABLE
+          path: |
+            out/cmi-5.15.dtb
+            out/cmi-5.15.dts
+            out/cmi-5.15-built.dts
+            out/SHA256SUMS.txt
+            cmi-dts-build.log
+          if-no-files-found: error
+          retention-days: 30
