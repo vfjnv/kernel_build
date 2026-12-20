@@ -91,6 +91,14 @@ jobs:
           git -C work/kernel/SukiSU-Nova-main log -1 --oneline
           git -C work/kernel/SukiSU-Nova-main status --short --branch
 
+      - name: Verify final Nova Kconfig enforcement is present
+        run: |
+          set -euxo pipefail
+          pwd
+          grep -F -- '--enable MODULES --enable KPROBES --enable EXT4_FS --enable KALLSYMS --enable KALLSYMS_ALL --disable KPM' ci/enable-nova.sh
+          grep -F -- 'grep -qx "CONFIG_KPROBES=y"' ci/enable-nova.sh
+          grep -F -- 'grep -qx "CONFIG_EXT4_FS=y"' ci/enable-nova.sh
+
       - name: Integrate Nova into original build script
         run: |
           set -euxo pipefail
