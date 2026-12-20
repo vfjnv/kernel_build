@@ -216,13 +216,15 @@ PY
 grep -q 'cmi-5.15.dtb' arch/arm64/boot/dts/qcom/Makefile || \
   printf '\ndtb-$(CONFIG_ARCH_QCOM) += cmi-5.15.dtb\n' >> arch/arm64/boot/dts/qcom/Makefile
 
-make ARCH=arm64 defconfig
-scripts/config --enable ARCH_QCOM
-make ARCH=arm64 olddefconfig
-make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j2 dtbs
+if [ "${SKIP_DTB_MAKE:-0}" != "1" ]; then
+  make ARCH=arm64 defconfig
+  scripts/config --enable ARCH_QCOM
+  make ARCH=arm64 olddefconfig
+  make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j2 dtbs
+  test -s arch/arm64/boot/dts/qcom/cmi-5.15.dtb
+  dtc -I dtb -O dts arch/arm64/boot/dts/qcom/cmi-5.15.dtb > cmi-5.15-built.dts
+fi
 
-test -s arch/arm64/boot/dts/qcom/cmi-5.15.dtb
-dtc -I dtb -O dts arch/arm64/boot/dts/qcom/cmi-5.15.dtb > cmi-5.15-built.dts
 # Build a second copy with dtc -@ so the CMI stock DTBO can resolve __symbols__.
 KSRC="$(pwd)"
 cd arch/arm64/boot/dts/qcom
@@ -231,12 +233,22 @@ gcc -E -P -x assembler-with-cpp -nostdinc -undef -D__DTS__ \
 dtc -@ -I dts -O dtb -o "$OUT_DIR/cmi-5.15-sym.dtb" "$OUT_DIR/cmi-5.15.pp"
 fdtget -t s "$OUT_DIR/cmi-5.15-sym.dtb" /__symbols__ i2c13 >/dev/null
 fdtget -t s "$OUT_DIR/cmi-5.15-sym.dtb" /__symbols__ dsi0 >/dev/null
+if [ "${SKIP_DTB_MAKE:-0}" = "1" ]; then
+  dtc -I dtb -O dts "$OUT_DIR/cmi-5.15-sym.dtb" > "$OUT_DIR/cmi-5.15-built.dts"
+fi
 cd "$KSRC"
-grep -q 'Xiaomi Mi 10 Pro (cmi)' cmi-5.15-built.dts
-grep -q 'xiaomi,cmi' cmi-5.15-built.dts
-mkdir -p ../../out
-cp arch/arm64/boot/dts/qcom/cmi-5.15.dtb ../../out/
-cp arch/arm64/boot/dts/qcom/cmi-5.15.dts ../../out/
-cp cmi-5.15-built.dts ../../out/
-sha256sum ../../out/cmi-5.15.dtb | tee ../../out/SHA256SUMS.txt
+grep -q 'Xiaomi Mi 10 Pro (cmi)' "$OUT_DIR/cmi-5.15-built.dts"
+grep -q 'xiaomi,cmi' "$OUT_DIR/cmi-5.15-built.dts"
+cp arch/arm64/boot/dts/qcom/cmi-5.15.dts "$OUT_DIR/"
+if [ -s arch/arm64/boot/dts/qcom/cmi-5.15.dtb ]; then
+  cp arch/arm64/boot/dts/qcom/cmi-5.15.dtb "$OUT_DIR/"
+fi
+if [ -s cmi-5.15-built.dts ]; then
+  cp cmi-5.15-built.dts "$OUT_DIR/"
+fi
+if [ -s "$OUT_DIR/cmi-5.15.dtb" ]; then
+  sha256sum "$OUT_DIR/cmi-5.15.dtb" | tee "$OUT_DIR/SHA256SUMS.txt"
+else
+  : > "$OUT_DIR/SHA256SUMS.txt"
+fi
 sha256sum "$OUT_DIR/cmi-5.15-sym.dtb" | tee -a "$OUT_DIR/SHA256SUMS.txt"
