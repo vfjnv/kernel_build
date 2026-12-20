@@ -30,8 +30,17 @@ rep("KSU=0; PACK_ONLY=0; LOCAL_AK3=0", "KSU=0; NOVA=0; PACK_ONLY=0; LOCAL_AK3=0"
 rep("    --ksu)       KSU=1;;", "    --ksu)       KSU=1;;\n    --nova)      KSU=1; NOVA=1;;", "Nova option")
 rep('OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
     'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi', "Nova suffix")
-pattern_extras = r'(?ms)^apply_config_extras\(\) \{.*?^\}'
-new_extras = r'''apply_config_extras() {
+# Print the complete upstream function, then replace it by function boundaries (no regex).
+start = s.find("apply_config_extras() {")
+if start < 0:
+    raise SystemExit("[Nova] apply_config_extras() start not found")
+end = s.find("\n}", start)
+if end < 0:
+    raise SystemExit("[Nova] apply_config_extras() closing brace not found")
+end += 2
+print("[Nova] Original apply_config_extras():")
+print(s[start:end])
+new_extras = """apply_config_extras() {
   scripts/config --file out/.config \\
     --enable LTO_CLANG \\
     --enable KALLSYMS \\
@@ -52,10 +61,8 @@ new_extras = r'''apply_config_extras() {
   make $MAKE_ARGS olddefconfig
 
   grep -E "^(CONFIG_(MODULES|KPROBES|EXT4_FS|KSU|KALLSYMS|KALLSYMS_ALL)=y|# CONFIG_KPM is not set)$" out/.config
-}'''
-s, count = re.subn(pattern_extras, lambda m: new_extras, s, count=1)
-if count != 1:
-    raise SystemExit(f"apply_config_extras replacement expected once, got {count}")
+}"""
+s = s[:start] + new_extras + s[end:]
 
 old_switch = r'''apply_ksu_switch() {
   if [ "$KSU" = "1" ]; then
@@ -69,24 +76,24 @@ old_switch = r'''apply_ksu_switch() {
     scripts/config --file out/.config -d KSU
   fi
 }'''
-new_switch = r'''apply_ksu_switch() {
+new = r'''apply_ksu_switch() {
   if [ "$NOVA" = "1" ]; then
     scripts/config --file out/.config \
-      -e CONFIG_MODULES \
-      -e CONFIG_KPROBES \
-      -e CONFIG_EXT4_FS \
-      -e CONFIG_KSU \
-      -e CONFIG_KALLSYMS \
-      -d CONFIG_KPM
+      --enable MODULES \
+      --enable KPROBES \
+      --enable EXT4_FS \
+      --enable KSU \
+      --enable KALLSYMS \
+      --disable KPM
   elif [ "$KSU" = "1" ]; then
     scripts/config --file out/.config \
-      -e KSU \
-      -e KSU_SUSFS \
-      -e KSU_SUSFS_SUS_OVERLAYFS \
-      -e CONFIG_KSU_SUSFS_SUS_SU \
-      -d CONFIG_KPM
+      --enable KSU \
+      --enable KSU_SUSFS \
+      --enable KSU_SUSFS_SUS_OVERLAYFS \
+      --enable KSU_SUSFS_SUS_SU \
+      --disable KPM
   else
-    scripts/config --file out/.config -d KSU
+    scripts/config --file out/.config --disable KSU
   fi
 }'''
 rep(old_switch, new_switch, "Nova config switch")
@@ -157,6 +164,11 @@ rep("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
 ''' , "post-olddefconfig final force and verification")
 script.write_text(s)
 
+# Reject any remaining scripts/config option using the invalid CONFIG_ prefix.
+for number, line in enumerate(s.splitlines(), 1):
+    if "-e CONFIG_" in line or "-d CONFIG_" in line:
+        raise SystemExit(f"[Nova] invalid scripts/config symbol at build_n0kernel.sh:{number}: {line}")
+
 # Nova KPM defaults to y upstream; make the safe non-KPM build the explicit default.
 k = nova_kconfig.read_text()
 pattern_kpm = r'(?ms)(^config KPM\n.*?^\s*default )y(\s*$)'
@@ -176,5 +188,9 @@ elif '#ifdef MODULE_IMPORT_NS\n' not in src:
 init.write_text(src)
 PY
 
-bash -n "$SCRIPT"
+if ! bash -n "$SCRIPT"; then
+  echo "[Nova] bash -n build_n0kernel.sh FAILED" >&2
+  exit 1
+fi
+echo "[Nova] bash -n build_n0kernel.sh passed"
 echo "[Nova] helper and patched build script syntax verified"
