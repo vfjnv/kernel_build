@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-test -n "$KERNEL_ROOT" || { echo "KERNEL_ROOT is required"; exit 1; }
-ROOT="$(cd "$KERNEL_ROOT" && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$REPO_ROOT/work/kernel"
+ROOT="$(cd "$ROOT" && pwd)"
 SCRIPT="$ROOT/build_n0kernel.sh"
 NOVA_ROOT="$ROOT/SukiSU-Nova-main"
 echo "[Nova] root=$ROOT"
@@ -12,10 +13,10 @@ test -f "$SCRIPT"
 test -f "$NOVA_ROOT/kernel/Kconfig"
 test -f "$NOVA_ROOT/kernel/Kbuild"
 
-python3 - "$SCRIPT" "$NOVA_ROOT/kernel/core/init.c" <<'PY'
+python3 - "$SCRIPT" "$NOVA_ROOT/kernel/core/init.c" "$NOVA_ROOT/kernel/Kconfig" <<'PY'
 from pathlib import Path
 import re, sys
-script, init = map(Path, sys.argv[1:3])
+script, init, nova_kconfig = map(Path, sys.argv[1:4])
 s = script.read_text()
 def rep(old, new, label):
     global s
@@ -30,7 +31,7 @@ rep("    --ksu)       KSU=1;;", "    --ksu)       KSU=1;;\n    --nova)      KSU=
 rep('OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
     'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi', "Nova suffix")
 rep("apply_config_extras() {\n  scripts/config --file out/.config \\\n",
-    'apply_config_extras() {\n  if [ "$NOVA" = "1" ]; then\n    scripts/config --file out/.config -e CONFIG_KPROBES -e CONFIG_EXT4_FS\n  else\n    scripts/config --file out/.config -d CONFIG_KPROBES\n  fi\n  scripts/config --file out/.config \\\n', "KPROBES mode switch")
+    'apply_config_extras() {\n  if [ "$NOVA" = "1" ]; then\n    scripts/config --file out/.config -e CONFIG_MODULES -e CONFIG_KPROBES -e CONFIG_EXT4_FS\n  else\n    scripts/config --file out/.config -d CONFIG_KPROBES\n  fi\n  scripts/config --file out/.config \\\n', "KPROBES mode switch")
 old_switch = r'''apply_ksu_switch() {
   if [ "$KSU" = "1" ]; then
     scripts/config --file out/.config \
@@ -46,11 +47,11 @@ old_switch = r'''apply_ksu_switch() {
 new_switch = r'''apply_ksu_switch() {
   if [ "$NOVA" = "1" ]; then
     scripts/config --file out/.config \
+      -e CONFIG_MODULES \
       -e CONFIG_KPROBES \
       -e CONFIG_EXT4_FS \
       -e CONFIG_KSU \
       -e CONFIG_KALLSYMS \
-      -e CONFIG_KALLSYMS_ALL \
       -d CONFIG_KPM
   elif [ "$KSU" = "1" ]; then
     scripts/config --file out/.config \
@@ -114,12 +115,21 @@ fi''', "Nova dispatch")
 rep("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
 '''  make $MAKE_ARGS olddefconfig
   if [ "$NOVA" = "1" ]; then
+    grep -qx "CONFIG_MODULES=y" out/.config || { echo "[Nova] CONFIG_MODULES is not y"; exit 1; }
     grep -qx "CONFIG_KPROBES=y" out/.config || { echo "[Nova] CONFIG_KPROBES is not y"; exit 1; }
     grep -qx "CONFIG_EXT4_FS=y" out/.config || { echo "[Nova] CONFIG_EXT4_FS is not y"; exit 1; }
     grep -qx "CONFIG_KSU=y" out/.config || { echo "[Nova] CONFIG_KSU is not y"; exit 1; }
   fi
   verify_memopt_config''', "post-olddefconfig checks")
 script.write_text(s)
+
+# Nova KPM defaults to y upstream; make the safe non-KPM build the explicit default.
+k = nova_kconfig.read_text()
+pattern_kpm = r'(?ms)(^config KPM\n.*?^\s*default )y(\s*$)'
+k2, count = re.subn(pattern_kpm, r'\1n\2', k)
+if count != 1:
+    raise SystemExit(f"Nova KPM default: expected one block, got {count}")
+nova_kconfig.write_text(k2)
 
 src = init.read_text()
 pattern = r'(?m)^#if LINUX_VERSION_CODE >= KERNEL_VERSION\(6, 13, 0\)\nMODULE_IMPORT_NS.*?^#endif\n?$'
