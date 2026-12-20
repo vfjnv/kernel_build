@@ -31,3 +31,5 @@ jobs:
             inventory-console.log
           if-no-files-found: error
           retention-days: 30
+
+# Inventory revision: correct donor layout and include CMI driver directories.
