@@ -54,6 +54,48 @@ s = s.replace(old, new, 1)
 p.write_text(s)
 PY
 
+echo "[3c] Port removed time APIs and minor input-code compatibility" | tee -a "$LOG"
+python3 - <<'PY'
+from pathlib import Path
+
+base = Path("drivers/input/touchscreen/fts_521")
+
+p = base / "fts.c"
+s = p.read_text()
+s = s.replace("#include <linux/rtc.h>", "#include <linux/rtc.h>\\n#include <linux/timekeeping.h>", 1)
+s = s.replace("struct timespec current_time;", "struct timespec64 current_time;")
+s = s.replace("getnstimeofday(&current_time);", "ktime_get_real_ts64(&current_time);")
+s = s.replace("rtc_time_to_tm(current_time.tv_sec, &utc_time);", "rtc_time64_to_tm(current_time.tv_sec, &utc_time);")
+s = s.replace("%100s", "%99s")
+if "#ifndef BTN_INFO" not in s:
+    s = s.replace("#include <linux/power_supply.h>",
+                  "#include <linux/power_supply.h>\\n\\n#ifndef BTN_INFO\\n#define BTN_INFO KEY_INFO\\n#endif", 1)
+start = s.index("\\t\\tinput_report_abs(info->input_dev, ABS_MT_POSITION_X, x);")
+end = s.index("#ifdef CONFIG_TOUCHSCREEN_FOD", start)
+block = s[start:end]
+block = "\\n".join(line[1:] if line.startswith("\\t") else line for line in block.splitlines())
+s = s[:start] + block + "\\n" + s[end:]
+p.write_text(s)
+
+p = base / "fts_proc.c"
+s = p.read_text().replace("%100s", "%99s")
+p.write_text(s)
+
+p = base / "fts_lib" / "ftsTime.h"
+s = p.read_text()
+s = s.replace("#include <linux/time.h>", "#include <linux/time64.h>")
+s = s.replace("struct timespec start;", "struct timespec64 start;")
+s = s.replace("struct timespec end;", "struct timespec64 end;")
+p.write_text(s)
+
+p = base / "fts_lib" / "ftsTime.c"
+s = p.read_text()
+s = s.replace("#include <linux/time.h>", "#include <linux/time64.h>\\n#include <linux/timekeeping.h>")
+s = s.replace("w->start = current_kernel_time();", "ktime_get_real_ts64(&w->start);")
+s = s.replace("w->end = current_kernel_time();", "ktime_get_real_ts64(&w->end);")
+p.write_text(s)
+PY
+
 echo "[4/7] Wire Kconfig and Makefiles" | tee -a "$LOG"
 grep -q 'drivers/input/touchscreen/fts_521/Kconfig' "$KERNEL_DIR/drivers/input/touchscreen/Kconfig" || \
   printf '\nsource "drivers/input/touchscreen/fts_521/Kconfig"\n' >> "$KERNEL_DIR/drivers/input/touchscreen/Kconfig"
