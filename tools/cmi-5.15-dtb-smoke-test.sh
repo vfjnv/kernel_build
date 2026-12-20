@@ -88,17 +88,7 @@ s += """
 	};
 };
 
-&apps_rsc {
-	pm8150-rpmh-regulators {
-		vreg_l1a_1p8: ldo1 {
-			regulator-name = "pm8150a_l1";
-			regulator-min-microvolt = <1800000>;
-			regulator-max-microvolt = <1800000>;
-			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
-		};
-	};
-};
-
+/* pm8150a_l1 (vendor ldoc1, 1.8 V) maps to mainline vreg_l1c_1p8. */
 &i2c13 {
 	status = "okay";
 	#address-cells = <1>;
@@ -111,7 +101,7 @@ s += """
 		status = "okay";
 		interrupt-parent = <&tlmm>;
 		interrupts = <39 8>; /* IRQ_TYPE_LEVEL_LOW */
-		vdd-supply = <&vreg_l1a_1p8>;
+		vdd-supply = <&vreg_l1c_1p8>;
 		avdd-supply = <&touch_vddio_vreg>;
 		fts,pwr-reg-name = "avdd";
 		fts,bus-reg-name = "vdd";
