@@ -38,7 +38,7 @@ grep -q 'cmi-5.15.dtb' arch/arm64/boot/dts/qcom/Makefile || \
 make ARCH=arm64 defconfig
 scripts/config --enable ARCH_QCOM
 make ARCH=arm64 olddefconfig
-make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j2 arch/arm64/boot/dts/qcom/cmi-5.15.dtb
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j2 dtbs
 
 test -s arch/arm64/boot/dts/qcom/cmi-5.15.dtb
 dtc -I dtb -O dts arch/arm64/boot/dts/qcom/cmi-5.15.dtb > cmi-5.15-built.dts
