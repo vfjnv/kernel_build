@@ -58,7 +58,7 @@ def labels(files):
     found=set()
     for p in files:
         t=p.read_text(errors="ignore")
-        found.update(re.findall(r'(?m)([A-Za-z_][A-Za-z0-9_]*):\s*(?:[A-Za-z0-9_#,+.-]+\s*)?\{',t))
+        found.update(re.findall(r'(?m)^\s*([A-Za-z_][A-Za-z0-9_]*):\s*[A-Za-z0-9,._@+-]+\s*\{',t))
     return found
 
 donor_labels=labels(donor_files)
