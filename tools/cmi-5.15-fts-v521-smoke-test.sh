@@ -32,8 +32,8 @@ fi
 git -C "$WORK/vendor-cmi" sparse-checkout set --no-cone \
   'drivers/input/touchscreen/fts_521/**' \
   'drivers/input/touchscreen/xiaomi/**' \
-  'drivers/gpu/drm/drm_notifier_mi.c' \
-  'include/drm/drm_notifier_mi.h'
+  '/drivers/gpu/drm/drm_notifier_mi.c' \
+  '/include/drm/drm_notifier_mi.h'
 
 echo "[3/7] Import CMI FTS V521 and Xiaomi touch-feature sources" | tee -a "$LOG"
 mkdir -p "$KERNEL_DIR/drivers/input/touchscreen" "$KERNEL_DIR/drivers/gpu/drm" "$KERNEL_DIR/include/drm"
@@ -42,6 +42,7 @@ cp -a "$WORK/vendor-cmi/drivers/input/touchscreen/xiaomi" "$KERNEL_DIR/drivers/i
 cp "$WORK/vendor-cmi/drivers/gpu/drm/drm_notifier_mi.c" "$KERNEL_DIR/drivers/gpu/drm/"
 cp "$WORK/vendor-cmi/include/drm/drm_notifier_mi.h" "$KERNEL_DIR/include/drm/"
 
+cd "$KERNEL_DIR"
 echo "[3b] Add CMI panel compatible to the existing J1S DRM panel driver" | tee -a "$LOG"
 python3 - <<'PY'
 from pathlib import Path
