@@ -49,7 +49,6 @@ new_extras = """apply_config_extras() {
   scripts/config --file out/.config \\
     --enable LTO_CLANG \\
     --enable KALLSYMS \\
-    --enable KALLSYMS_ALL \\
     --enable LD_DEAD_CODE_DATA_ELIMINATION \\
     --enable MODULES \\
     --enable MODULE_FORCE_LOAD \\
@@ -65,7 +64,7 @@ new_extras = """apply_config_extras() {
 
   make $MAKE_ARGS olddefconfig
 
-  grep -E "^(CONFIG_(MODULES|KPROBES|EXT4_FS|KSU|KALLSYMS|KALLSYMS_ALL)=y|# CONFIG_KPM is not set)$" out/.config
+  grep -E "^(CONFIG_(MODULES|KPROBES|EXT4_FS|KSU|KALLSYMS)=y|# CONFIG_KPM is not set)$" out/.config
 }"""
 s = s[:start] + new_extras + s[end:]
 
@@ -151,16 +150,15 @@ rep("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
 '''  make $MAKE_ARGS olddefconfig
   if [ "$NOVA" = "1" ]; then
     echo "[Nova] Force final Kconfig prerequisites after first olddefconfig"
-    ./scripts/config --file out/.config --enable MODULES --enable KPROBES --enable EXT4_FS --enable KALLSYMS --enable KALLSYMS_ALL --disable KPM
+    ./scripts/config --file out/.config --enable MODULES --enable KPROBES --enable EXT4_FS --enable KALLSYMS --disable KPM
     make $MAKE_ARGS olddefconfig
     echo "[Nova] Final required config:"
-    grep -E "^(CONFIG_(MODULES|KPROBES|EXT4_FS|KSU|KALLSYMS|KALLSYMS_ALL)=y|# CONFIG_KPM is not set)$" out/.config
+    grep -E "^(CONFIG_(MODULES|KPROBES|EXT4_FS|KSU|KALLSYMS)=y|# CONFIG_KPM is not set)$" out/.config
     grep -qx "CONFIG_MODULES=y" out/.config || { echo "[Nova] CONFIG_MODULES is not y"; exit 1; }
     grep -qx "CONFIG_KPROBES=y" out/.config || { echo "[Nova] CONFIG_KPROBES is not y"; exit 1; }
     grep -qx "CONFIG_EXT4_FS=y" out/.config || { echo "[Nova] CONFIG_EXT4_FS is not y"; exit 1; }
     grep -qx "CONFIG_KSU=y" out/.config || { echo "[Nova] CONFIG_KSU is not y"; exit 1; }
     grep -qx "CONFIG_KALLSYMS=y" out/.config || { echo "[Nova] CONFIG_KALLSYMS is not y"; exit 1; }
-    grep -qx "CONFIG_KALLSYMS_ALL=y" out/.config || { echo "[Nova] CONFIG_KALLSYMS_ALL is not y"; exit 1; }
     grep -qx "# CONFIG_KPM is not set" out/.config || { echo "[Nova] CONFIG_KPM unexpectedly enabled"; exit 1; }
   fi
   verify_memopt_config
