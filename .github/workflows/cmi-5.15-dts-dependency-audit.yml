@@ -31,3 +31,5 @@ jobs:
             dts-audit-console.log
           if-no-files-found: error
           retention-days: 30
+
+# Trigger audit after workflow registration.
