@@ -18,8 +18,8 @@ old_model = 'model = "Qualcomm Technologies, Inc. SM8250 MTP";'
 old_compat = 'compatible = "qcom,sm8250-mtp", "qcom,sm8250";'
 assert old_model in s and old_compat in s, "Unexpected upstream MTP DTS layout"
 s = s.replace(old_model, 'model = "Xiaomi Mi 10 Pro (cmi) - 5.15 bring-up scaffold";', 1)
-s = s.replace(old_compat, 'compatible = "xiaomi,cmi", "qcom,sm8250";\\n\\tqcom,board-id = <36 0>;', 1)
-s = s.replace('/ {\\n\\tmodel = "Xiaomi Mi 10 Pro (cmi) - 5.15 bring-up scaffold";',
+s = s.replace(old_compat, 'compatible = "xiaomi,cmi", "qcom,sm8250";\n\tqcom,board-id = <36 0>;', 1)
+s = s.replace('/ {\n\tmodel = "Xiaomi Mi 10 Pro (cmi) - 5.15 bring-up scaffold";',
 '''/ {
 	/*
 	 * CMI bring-up scaffold only:
@@ -46,7 +46,7 @@ s += """
 	};
 };
 """
-s = s.replace('/dts-v1/;', '/dts-v1/;\\n\\n#include <dt-bindings/gpio/gpio.h>', 1)
+s = s.replace('/dts-v1/;', '/dts-v1/;\n\n#include <dt-bindings/gpio/gpio.h>', 1)
 Path("arch/arm64/boot/dts/qcom/cmi-5.15.dts").write_text(s)
 PY
 grep -q 'cmi-5.15.dtb' arch/arm64/boot/dts/qcom/Makefile || \
