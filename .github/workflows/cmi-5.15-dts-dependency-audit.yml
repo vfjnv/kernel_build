@@ -35,3 +35,5 @@ jobs:
 # Trigger audit after fixing Python environment variable scope.
 
 # Retry after fixing shell variable expansion.
+
+# Re-run after fixing DTS node label parsing.
