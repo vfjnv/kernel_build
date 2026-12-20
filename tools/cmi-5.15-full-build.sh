@@ -95,6 +95,11 @@ scripts/config --file "$BUILD_DIR/.config" --enable INPUT
 scripts/config --file "$BUILD_DIR/.config" --enable INPUT_TOUCHSCREEN
 scripts/config --file "$BUILD_DIR/.config" --enable GPIOLIB
 scripts/config --file "$BUILD_DIR/.config" --enable REGULATOR
+scripts/config --file "$BUILD_DIR/.config" --enable I2C
+scripts/config --file "$BUILD_DIR/.config" --enable I2C_QCOM_GENI
+scripts/config --file "$BUILD_DIR/.config" --enable POWER_SUPPLY
+scripts/config --file "$BUILD_DIR/.config" --enable BATTERY_BQ27XXX
+scripts/config --file "$BUILD_DIR/.config" --enable BATTERY_BQ27XXX_I2C
 scripts/config --file "$BUILD_DIR/.config" --enable TOUCHSCREEN_FTS_CMI
 scripts/config --file "$BUILD_DIR/.config" --enable DRM
 scripts/config --file "$BUILD_DIR/.config" --enable DRM_MIPI_DSI
