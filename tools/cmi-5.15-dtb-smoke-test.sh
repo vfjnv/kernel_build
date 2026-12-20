@@ -136,6 +136,69 @@ s += """
 	};
 };
 """
+# CMI J1S panel candidate from stock DTBO (panel ID 0x4A315300420202).
+s += """
+/ {
+	display_panel_vci: regulator-display-vci {
+		compatible = "regulator-fixed";
+		regulator-name = "display_panel_vci";
+		regulator-min-microvolt = <3000000>;
+		regulator-max-microvolt = <3000000>;
+		regulator-enable-ramp-delay = <233>;
+		regulator-boot-on;
+		enable-active-high;
+		gpio = <&tlmm 71 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+&dispcc {
+	status = "okay";
+};
+
+&mdss {
+	status = "okay";
+};
+
+&dsi0 {
+	status = "okay";
+	power-domains = <&dispcc MDSS_GDSC>;
+	vdda-supply = <&vreg_l9a_1p2>;
+
+	ports {
+		port@1 {
+			dsi0_out: endpoint {
+				remote-endpoint = <&j1s_in>;
+			};
+		};
+	};
+
+	panel@0 {
+		j1s_panel: panel@0 {
+			compatible = "xiaomi,cmi-j1s-42-02-02";
+			reg = <0>;
+			mi,panel-id = /bits/ 64 <0x4A315300420202>;
+			reset-gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
+			te-gpios = <&tlmm 66 GPIO_ACTIVE_HIGH>;
+			vddio-supply = <&vreg_l14a_1p8>;
+			vci-supply = <&display_panel_vci>;
+
+			port {
+				j1s_in: endpoint {
+					remote-endpoint = <&dsi0_out>;
+				};
+			};
+		};
+	};
+};
+
+&dsi0_phy {
+	status = "okay";
+	power-domains = <&dispcc MDSS_GDSC>;
+	vdda-supply = <&vreg_l9a_1p2>;
+	vdds-supply = <&vreg_l5a_0p875>;
+};
+"""
+# This is an experimental panel candidate: its command table is inherited from the CAS J1S port and needs CMI hardware validation.
 s = s.replace('/dts-v1/;', '/dts-v1/;\n\n#include <dt-bindings/gpio/gpio.h>', 1)
 Path("arch/arm64/boot/dts/qcom/cmi-5.15.dts").write_text(s)
 PY
