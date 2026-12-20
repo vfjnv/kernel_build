@@ -35,7 +35,7 @@ p = Path("drivers/input/touchscreen/fts-cmi.c")
 s = p.read_text()
 s = s.replace(
     '{ .compatible = "st,fts-umi" },',
-    '{ .compatible = "xiaomi,cmi-st-fts" },\\n\\t{ .compatible = "st,fts-umi" },',
+    '{ .compatible = "xiaomi,cmi-st-fts" },\n\t{ .compatible = "st,fts-umi" },',
     1
 )
 s = s.replace(
@@ -45,15 +45,15 @@ s = s.replace(
 )
 s = s.replace('static void fts_remove(struct platform_device *pdev)',
               'static int fts_remove(struct platform_device *pdev)', 1)
-needle = '\\tfts_power_off(ts);\\n\\tmutex_unlock(&ts->lock);\\n}'
-replacement = '\\tfts_power_off(ts);\\n\\tmutex_unlock(&ts->lock);\\n\\treturn 0;\\n}'
+needle = '\tfts_power_off(ts);\n\tmutex_unlock(&ts->lock);\n}'
+replacement = '\tfts_power_off(ts);\n\tmutex_unlock(&ts->lock);\n\treturn 0;\n}'
 assert needle in s, "FTS remove body changed"
 s = s.replace(needle, replacement, 1)
 s = s.replace(
     'static DEFINE_SIMPLE_DEV_PM_OPS(fts_pm_ops, fts_suspend, fts_resume);',
-    'static const struct dev_pm_ops fts_pm_ops = {\\n'
-    '\\t.suspend = fts_suspend,\\n'
-    '\\t.resume = fts_resume,\\n'
+    'static const struct dev_pm_ops fts_pm_ops = {\n'
+    '\t.suspend = fts_suspend,\n'
+    '\t.resume = fts_resume,\n'
     '};',
     1
 )
@@ -69,7 +69,7 @@ p.write_text(s)
 p = Path("drivers/gpu/drm/panel/panel-j1s.c")
 s = p.read_text()
 old = '{ .compatible = "cas,j1s-42-02-0a" },'
-new = old + '\\n\\t{ .compatible = "xiaomi,cmi-j1s-42-02-02" },'
+new = old + '\n\t{ .compatible = "xiaomi,cmi-j1s-42-02-02" },'
 assert old in s, "J1S panel compatible table changed"
 p.write_text(s.replace(old, new, 1))
 PY
@@ -111,15 +111,17 @@ echo "[7/7] Collect CMI build outputs" | tee -a "$LOG"
 cp "$BUILD_DIR/arch/arm64/boot/Image" "$OUT/Image"
 cp "$BUILD_DIR/arch/arm64/boot/dts/qcom/cmi-5.15.dtb" "$OUT/cmi-5.15.dtb"
 cp "$REPO_ROOT/out/cmi-5.15-sym.dtb" "$OUT/cmi-5.15-sym.dtb"
+cp "$REPO_ROOT/out/cmi-5.15.dts" "$OUT/cmi-5.15.dts"
+cp "$REPO_ROOT/out/cmi-5.15-built.dts" "$OUT/cmi-5.15-built.dts"
 cp "$BUILD_DIR/.config" "$OUT/cmi-5.15.config"
-cp "$KERNEL_DIR/include/config/kernel.release" "$OUT/kernel.release" 2>/dev/null || true
+cp "$BUILD_DIR/include/config/kernel.release" "$OUT/kernel.release" 2>/dev/null || true
 (
   cd "$OUT"
   sha256sum Image cmi-5.15.dtb cmi-5.15-sym.dtb cmi-5.15.config > SHA256SUMS.txt
 )
 {
   echo "KERNEL_COMMIT=$KERNEL_COMMIT"
-  echo "KERNEL_VERSION=$(make -s O="$BUILD_DIR" ARCH=arm64 LLVM=1 kernelversion)"
+  echo "KERNEL_VERSION=$(make -s O="$BUILD_DIR" ARCH=arm64 LLVM=1 LOCALVERSION=-cmi kernelversion)"
   echo "FTS_DRIVER_COMMIT=$UMI_COMMIT"
   echo "OUTPUT=Image + CMI DTB + symbol DTB (not a boot.img)"
 } | tee -a "$LOG"
