@@ -6,15 +6,19 @@ TARGET_REF="630f471da31de581bc8651b90088ee3e6fd214207f7c06e053ef82edb27d1c3d"
 DONOR_REPO="CLCWP/new_kernel_sm8250_mod"
 
 mkdir -p work
-curl -fL --retry 5 "https://codeload.github.com/${TARGET_REPO}/zip/${TARGET_REF}" -o work/target.zip
+curl -fL --retry 5 "https://codeload.github.com/\${TARGET_REPO}/zip/\${TARGET_REF}" -o work/target.zip
 unzip -q work/target.zip -d work/target-unpacked
 mv "$(find work/target-unpacked -mindepth 1 -maxdepth 1 -type d | head -1)" work/target
-git clone --depth=1 "https://github.com/${DONOR_REPO}.git" work/donor
+git clone --depth=1 "https://github.com/\${DONOR_REPO}.git" work/donor
 
+export TARGET_REPO TARGET_REF DONOR_REPO
 python3 - <<'PY'
 from pathlib import Path
 import re, os
 
+target_repo = os.environ["TARGET_REPO"]
+target_ref = os.environ["TARGET_REF"]
+donor_repo = os.environ["DONOR_REPO"]
 donor = Path("work/donor")
 target = Path("work/target")
 donor_qcom = donor / "arch/arm64/boot/dts/vendor/qcom"
@@ -68,9 +72,9 @@ covered=sorted(refs & target_labels)
 
 out=[]
 out += ["# CMI 5.15 DTS dependency audit","",
-        f"- Target: {TARGET_REPO} @ {TARGET_REF}",
+        f"- Target: {target_repo} @ {target_ref}",
         "- Target kernel: 5.15.195",
-        f"- Donor: {DONOR_REPO} (Linux 4.19.325)",
+        f"- Donor: {donor_repo} (Linux 4.19.325)",
         f"- CMI DTS roots visited: {len(roots)}",
         f"- Donor include closure files found: {len(seen)}",
         f"- Target Qualcomm DTS/DTSI files scanned: {len(target_files)}",
@@ -80,9 +84,9 @@ out += ["# CMI 5.15 DTS dependency audit","",
         f"- References not defined in target tree: {len(missing)}","",
         "## Missing labels (need mainline equivalent or explicit port)",
         ""]
-out += [f"- `&{x}`" for x in missing]
+out += [f"- \`&{x}\`" for x in missing]
 out += ["","## Existing labels reused from target tree",""]
-out += [f"- `&{x}`" for x in covered]
+out += [f"- \`&{x}\`" for x in covered]
 out += ["","## Interpretation",
         "This is a static label-dependency comparison, not proof of electrical or driver compatibility.",
         "The downstream CMI overlay is written against a vendor 4.19 SM8250 device-tree hierarchy. Missing labels must be mapped to the 5.15 mainline SM8250/PMIC/SDE nodes before a standalone CMI DTS can be compiled.",
