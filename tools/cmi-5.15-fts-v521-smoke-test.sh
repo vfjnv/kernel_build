@@ -42,6 +42,18 @@ cp -a "$WORK/vendor-cmi/drivers/input/touchscreen/xiaomi" "$KERNEL_DIR/drivers/i
 cp "$WORK/vendor-cmi/drivers/gpu/drm/drm_notifier_mi.c" "$KERNEL_DIR/drivers/gpu/drm/"
 cp "$WORK/vendor-cmi/include/drm/drm_notifier_mi.h" "$KERNEL_DIR/include/drm/"
 
+echo "[3b] Add CMI panel compatible to the existing J1S DRM panel driver" | tee -a "$LOG"
+python3 - <<'PY'
+from pathlib import Path
+p = Path("drivers/gpu/drm/panel/panel-j1s.c")
+s = p.read_text()
+old = '{ .compatible = "cas,j1s-42-02-0a" },'
+new = old + '\\n\\t{ .compatible = "xiaomi,cmi-j1s-42-02-02" },'
+assert old in s, "J1S panel compatible table changed unexpectedly"
+s = s.replace(old, new, 1)
+p.write_text(s)
+PY
+
 echo "[4/7] Wire Kconfig and Makefiles" | tee -a "$LOG"
 grep -q 'drivers/input/touchscreen/fts_521/Kconfig' "$KERNEL_DIR/drivers/input/touchscreen/Kconfig" || \
   printf '\nsource "drivers/input/touchscreen/fts_521/Kconfig"\n' >> "$KERNEL_DIR/drivers/input/touchscreen/Kconfig"
@@ -67,6 +79,9 @@ scripts/config --enable TOUCHSCREEN_ST_FTS_V521
 scripts/config --enable TOUCHSCREEN_FOD
 scripts/config --enable TOUCHSCREEN_ST_DEBUG_FS
 scripts/config --enable TOUCHSCREEN_XIAOMI_TOUCHFEATURE
+scripts/config --enable DRM_PANEL_J1S
+scripts/config --enable DRM_MIPI_DSI
+scripts/config --enable BACKLIGHT_CLASS_DEVICE
 make ARCH=arm64 LLVM=1 olddefconfig 2>&1 | tee -a "$LOG"
 
 echo "[6/7] Prepare kernel headers" | tee -a "$LOG"
@@ -76,30 +91,27 @@ echo "[7/7] Compile CMI FTS V521, Xiaomi touch feature, and DRM notifier objects
 set +e
 make ARCH=arm64 LLVM=1 -j2 drivers/input/touchscreen/fts_521/ 2>&1 | tee -a "$LOG"
 RC_FTS=${PIPESTATUS[0]}
-if [ "$RC_FTS" -eq 0 ]; then
-  make ARCH=arm64 LLVM=1 -j2 drivers/input/touchscreen/xiaomi/ 2>&1 | tee -a "$LOG"
-  RC_XIAOMI=${PIPESTATUS[0]}
-else
-  RC_XIAOMI=99
-fi
-if [ "$RC_FTS" -eq 0 ] && [ "$RC_XIAOMI" -eq 0 ]; then
-  make ARCH=arm64 LLVM=1 -j2 drivers/gpu/drm/drm_notifier_mi.o 2>&1 | tee -a "$LOG"
-  RC_DRM=${PIPESTATUS[0]}
-else
-  RC_DRM=99
-fi
+make ARCH=arm64 LLVM=1 -j2 drivers/input/touchscreen/xiaomi/ 2>&1 | tee -a "$LOG"
+RC_XIAOMI=${PIPESTATUS[0]}
+make ARCH=arm64 LLVM=1 -j2 drivers/gpu/drm/drm_notifier_mi.o 2>&1 | tee -a "$LOG"
+RC_DRM=${PIPESTATUS[0]}
+make ARCH=arm64 LLVM=1 -j2 drivers/gpu/drm/panel/panel-j1s.o 2>&1 | tee -a "$LOG"
+RC_PANEL=${PIPESTATUS[0]}
+set -e
+
 set -e
 
 {
   echo "FTS_V521_OBJECT_EXIT=$RC_FTS"
   echo "XIAOMI_TOUCH_OBJECT_EXIT=$RC_XIAOMI"
   echo "DRM_NOTIFIER_OBJECT_EXIT=$RC_DRM"
+  echo "J1S_PANEL_OBJECT_EXIT=$RC_PANEL"
   echo "KERNEL_VERSION=$(make -s kernelversion)"
   echo "VENDOR_COMMIT=$ACTUAL_VENDOR_COMMIT"
   echo "KERNEL_COMMIT=$KERNEL_COMMIT"
 } | tee -a "$LOG"
 
-if [ "$RC_FTS" -ne 0 ] || [ "$RC_XIAOMI" -ne 0 ] || [ "$RC_DRM" -ne 0 ]; then
+if [ "$RC_FTS" -ne 0 ] || [ "$RC_XIAOMI" -ne 0 ] || [ "$RC_DRM" -ne 0 ] || [ "$RC_PANEL" -ne 0 ]; then
   exit 1
 fi
 
