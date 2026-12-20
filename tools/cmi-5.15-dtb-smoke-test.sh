@@ -44,8 +44,8 @@ test -s arch/arm64/boot/dts/qcom/cmi-5.15.dtb
 dtc -I dtb -O dts arch/arm64/boot/dts/qcom/cmi-5.15.dtb > cmi-5.15-built.dts
 grep -q 'Xiaomi Mi 10 Pro (cmi)' cmi-5.15-built.dts
 grep -q 'xiaomi,cmi' cmi-5.15-built.dts
-mkdir -p ../../../../../../out
-cp arch/arm64/boot/dts/qcom/cmi-5.15.dtb ../../../../../../out/
-cp arch/arm64/boot/dts/qcom/cmi-5.15.dts ../../../../../../out/
-cp cmi-5.15-built.dts ../../../../../../out/
-sha256sum ../../../../../../out/cmi-5.15.dtb | tee ../../../../../../out/SHA256SUMS.txt
+mkdir -p ../../out
+cp arch/arm64/boot/dts/qcom/cmi-5.15.dtb ../../out/
+cp arch/arm64/boot/dts/qcom/cmi-5.15.dts ../../out/
+cp cmi-5.15-built.dts ../../out/
+sha256sum ../../out/cmi-5.15.dtb | tee ../../out/SHA256SUMS.txt
