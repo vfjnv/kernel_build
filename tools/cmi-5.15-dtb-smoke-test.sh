@@ -48,8 +48,8 @@ s += """
 };
 """
 # Map the CMI UFS rails from the vendor overlay to mainline MTP regulator labels.
-old_l17 = 'regulator-min-microvolt = <2856000>;\\n\\t\\t\\tregulator-max-microvolt = <3008000>;'
-new_l17 = 'regulator-min-microvolt = <2504000>;\\n\\t\\t\\tregulator-max-microvolt = <2950000>;'
+old_l17 = 'regulator-min-microvolt = <2856000>;\n\t\t\tregulator-max-microvolt = <3008000>;'
+new_l17 = 'regulator-min-microvolt = <2504000>;\n\t\t\tregulator-max-microvolt = <2950000>;'
 assert old_l17 in s, "Could not locate the MTP LDO17 range for CMI UFS mapping"
 s = s.replace(old_l17, new_l17, 1)
 s += """
