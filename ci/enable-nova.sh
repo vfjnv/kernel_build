@@ -1,90 +1,136 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$KERNEL_ROOT"
+: "\${KERNEL_ROOT:?KERNEL_ROOT must point to the extracted N0kernel source}"
+ROOT="$(cd "$KERNEL_ROOT" && pwd)"
 SCRIPT="$ROOT/build_n0kernel.sh"
-test -n "$ROOT"
-test -f "$SCRIPT" || { echo "build_n0kernel.sh not found under $ROOT"; exit 1; }
+NOVA_ROOT="$ROOT/SukiSU-Nova-main"
+echo "[Nova] root=$ROOT"
+pwd
+ls -la "$ROOT"
+git -C "$ROOT" status --short --branch 2>&1 || echo "[Nova] source archive has no .git metadata"
+test -f "$SCRIPT"
+test -f "$NOVA_ROOT/kernel/Kconfig"
+test -f "$NOVA_ROOT/kernel/Kbuild"
 
-python3 - "$SCRIPT" "$ROOT" <<'PYEDIT'
+python3 - "$SCRIPT" "$NOVA_ROOT/kernel/core/init.c" <<'PY'
 from pathlib import Path
-import sys
-
-script = Path(sys.argv[1])
-root = Path(sys.argv[2])
+import re, sys
+script, init = map(Path, sys.argv[1:3])
 s = script.read_text()
-
-def replace_once(old, new, label):
+def rep(old, new, label):
     global s
-    count = s.count(old)
-    if count != 1:
-        raise SystemExit(f"{label}: expected one match, got {count}")
+    n = s.count(old)
+    if n != 1:
+        raise SystemExit(f"{label}: expected one exact match, got {n}")
     s = s.replace(old, new, 1)
 
-replace_once("KSU=0; PACK_ONLY=0; LOCAL_AK3=0",
-             "KSU=0; NOVA=0; PACK_ONLY=0; LOCAL_AK3=0", "option state")
-replace_once("    --ksu)       KSU=1;;",
-             "    --ksu)       KSU=1;;\n    --nova)      KSU=1; NOVA=1;;", "Nova option")
-replace_once('OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
-             'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi',
-             "Nova output suffix")
+rep("ROOT=$PWD\n", 'ROOT=$PWD\nNOVA_ROOT="$ROOT/SukiSU-Nova-main"\n', "Nova root")
+rep("KSU=0; PACK_ONLY=0; LOCAL_AK3=0", "KSU=0; NOVA=0; PACK_ONLY=0; LOCAL_AK3=0", "option state")
+rep("    --ksu)       KSU=1;;", "    --ksu)       KSU=1;;\n    --nova)      KSU=1; NOVA=1;;", "Nova option")
+rep('OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
+    'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi', "Nova suffix")
+rep("apply_config_extras() {\n  scripts/config --file out/.config \\\n",
+    'apply_config_extras() {\n  if [ "$NOVA" = "1" ]; then\n    scripts/config --file out/.config -e CONFIG_KPROBES -e CONFIG_EXT4_FS\n  else\n    scripts/config --file out/.config -d CONFIG_KPROBES\n  fi\n  scripts/config --file out/.config \\\n', "KPROBES mode switch")
+old_switch = r'''apply_ksu_switch() {
+  if [ "$KSU" = "1" ]; then
+    scripts/config --file out/.config \
+      -e KSU \
+      -e KSU_SUSFS \
+      -e KSU_SUSFS_SUS_OVERLAYFS \
+      -e CONFIG_KSU_SUSFS_SUS_SU \
+      -d CONFIG_KPM
+  else
+    scripts/config --file out/.config -d KSU
+  fi
+}'''
+new_switch = r'''apply_ksu_switch() {
+  if [ "$NOVA" = "1" ]; then
+    scripts/config --file out/.config \
+      -e CONFIG_KPROBES \
+      -e CONFIG_EXT4_FS \
+      -e CONFIG_KSU \
+      -e CONFIG_KALLSYMS \
+      -e CONFIG_KALLSYMS_ALL \
+      -d CONFIG_KPM
+  elif [ "$KSU" = "1" ]; then
+    scripts/config --file out/.config \
+      -e KSU \
+      -e KSU_SUSFS \
+      -e KSU_SUSFS_SUS_OVERLAYFS \
+      -e CONFIG_KSU_SUSFS_SUS_SU \
+      -d CONFIG_KPM
+  else
+    scripts/config --file out/.config -d KSU
+  fi
+}'''
+rep(old_switch, new_switch, "Nova config switch")
 
-replace_once("    -d CONFIG_KPROBES \\\\",
-             "    -e CONFIG_KPROBES \\\\", "enable CONFIG_KPROBES")
-kprobes_line = "    -e CONFIG_KPROBES \\\\"
-if s.count(kprobes_line) != 1:
-    raise SystemExit("CONFIG_KPROBES enable line missing or duplicated")
-s = s.replace(kprobes_line, kprobes_line + "\n    -e CONFIG_EXT4_FS \\\\", 1)
+nova = r'''setup_nova() {
+  echo "[Nova] Integrating supplied Nova source"
+  test -f "$NOVA_ROOT/kernel/Kconfig"
+  test -f "$NOVA_ROOT/kernel/Kbuild"
+  if [ -L "$ROOT/drivers/kernelsu" ]; then
+    rm -f "$ROOT/drivers/kernelsu"
+  elif [ -f "$ROOT/drivers/kernelsu" ] && [ "$(cat "$ROOT/drivers/kernelsu")" = "../KernelSU/kernel" ]; then
+    rm -f "$ROOT/drivers/kernelsu"
+  elif [ -e "$ROOT/drivers/kernelsu" ]; then
+    echo "[Nova] unexpected drivers/kernelsu entry"; exit 1
+  fi
+  ln -sfn "$NOVA_ROOT/kernel" "$ROOT/drivers/kernelsu"
+  grep -Fq 'source "drivers/kernelsu/Kconfig"' "$ROOT/drivers/Kconfig" || \
+    sed -i '/^endmenu$/i source "drivers/kernelsu/Kconfig"' "$ROOT/drivers/Kconfig"
+  grep -Fq 'obj-$(CONFIG_KSU) += kernelsu/' "$ROOT/drivers/Makefile" || \
+    printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> "$ROOT/drivers/Makefile"
+  grep -Fq 'source "drivers/kernelsu/Kconfig"' "$ROOT/drivers/Kconfig"
+  grep -Fq 'obj-$(CONFIG_KSU) += kernelsu/' "$ROOT/drivers/Makefile"
+}
+cleanup_nova() {
+  sed -i '/^source "drivers\/kernelsu\/Kconfig"$/d' "$ROOT/drivers/Kconfig" 2>/dev/null || true
+  if [ -L "$ROOT/drivers/kernelsu" ] && [ "$(readlink -f "$ROOT/drivers/kernelsu")" = "$(readlink -f "$NOVA_ROOT/kernel")" ]; then
+    rm -f "$ROOT/drivers/kernelsu"
+  fi
+  ln -sfn ../KernelSU/kernel "$ROOT/drivers/kernelsu"
+}
 
-old_switch = "\n".join(["apply_ksu_switch() {","  if [ \"$KSU\" = \"1\" ]; then","    scripts/config --file out/.config \\","      -e KSU \\","      -e KSU_SUSFS \\","      -e KSU_SUSFS_SUS_OVERLAYFS \\","      -e CONFIG_KSU_SUSFS_SUS_SU \\","      -d CONFIG_KPM","  else","    scripts/config --file out/.config -d KSU","  fi","}"])
-new_switch = "\n".join(["apply_ksu_switch() {","  if [ \"$NOVA\" = \"1\" ]; then","    scripts/config --file out/.config \\","      -e CONFIG_KPROBES \\","      -e CONFIG_EXT4_FS \\","      -e CONFIG_KSU \\","      -e CONFIG_KPM \\","      -e CONFIG_KALLSYMS \\","      -e CONFIG_KALLSYMS_ALL","  elif [ \"$KSU\" = \"1\" ]; then","    scripts/config --file out/.config \\","      -e KSU \\","      -e KSU_SUSFS \\","      -e KSU_SUSFS_SUS_OVERLAYFS \\","      -e CONFIG_KSU_SUSFS_SUS_SU \\","      -d CONFIG_KPM","  else","    scripts/config --file out/.config -d KSU","  fi","}"])
-replace_once(old_switch, new_switch, "Nova config switch")
+'''
+needle = "apply_ksu_switch() {"
+if s.count(needle) != 1:
+    raise SystemExit("Nova setup insertion anchor mismatch")
+s = s.replace(needle, nova + needle, 1)
 
-setup_block = "\n".join(["setup_nova() {","  echo \"[Nova] Integrating SukiSU-Nova main\"","  [ -f \"$ROOT/SukiSU-Nova-main/kernel/Kconfig\" ] || { echo \"[Nova] missing SukiSU-Nova kernel/Kconfig\"; exit 1; }","  ln -sfn ../SukiSU-Nova-main/kernel \"$ROOT/drivers/kernelsu\"","  grep -q 'source \"drivers/kernelsu/Kconfig\"' \"$ROOT/drivers/Kconfig\" || sed -i '/endmenu/i source \"drivers/kernelsu/Kconfig\"' \"$ROOT/drivers/Kconfig\"","  grep -q 'obj-$(CONFIG_KSU) += kernelsu/' \"$ROOT/drivers/Makefile\" || echo \"obj-$(CONFIG_KSU) += kernelsu/\" >> \"$ROOT/drivers/Makefile\"","  echo \"[Nova] Kconfig and Kbuild entries installed\"","}","cleanup_nova() {","  echo \"[Nova] Removing temporary Nova integration\"","  sed -i '/source \"drivers\\/kernelsu\\/Kconfig\"/d' \"$ROOT/drivers/Kconfig\" 2>/dev/null || true","  sed -i '/obj-$(CONFIG_KSU) += kernelsu\\//d' \"$ROOT/drivers/Makefile\" 2>/dev/null || true","  rm -f \"$ROOT/drivers/kernelsu\"","  ln -sfn ../KernelSU/kernel \"$ROOT/drivers/kernelsu\"","}"]) + "\n"
-replace_once("cleanup_ksu() {", setup_block + "cleanup_ksu() {", "insert Nova functions")
-
-old_dispatch = "\n".join([
-'if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then',
-"  setup_ksu",
-"  trap cleanup_ksu EXIT",
-"fi"
-])
-new_dispatch = "\n".join([
-'if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then',
-'  if [ "$NOVA" = "1" ]; then',
-"    setup_nova",
-"    trap cleanup_nova EXIT",
-"  else",
-"    setup_ksu",
-"    trap cleanup_ksu EXIT",
-"  fi",
-"fi"
-])
-replace_once(old_dispatch, new_dispatch, "Nova setup dispatch")
-
-verify_anchor = "  verify_memopt_config\n  make CFLAGS="
-verify_lines = "\n".join([
-"  verify_memopt_config",
-'  grep -qx "CONFIG_KPROBES=y" out/.config || { echo "[Nova] CONFIG_KPROBES is not y"; exit 1; }',
-'  grep -qx "CONFIG_EXT4_FS=y" out/.config || { echo "[Nova] CONFIG_EXT4_FS is not y"; exit 1; }',
-'  if [ "$NOVA" = "1" ]; then grep -qx "CONFIG_KSU=y" out/.config || { echo "[Nova] CONFIG_KSU is not y"; exit 1; }; fi',
-"  make CFLAGS="
-])
-replace_once(verify_anchor, verify_lines, "pre-build config verification")
-
-nova_init = root / "SukiSU-Nova-main/kernel/core/init.c"
-if not nova_init.is_file():
-    raise SystemExit(f"Nova init.c missing: {nova_init}")
-source = nova_init.read_text()
-namespace_line = "MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);"
-if source.count(namespace_line) != 1:
-    raise SystemExit(f"expected one MODULE_IMPORT_NS line in {nova_init}, got {source.count(namespace_line)}")
-source = source.replace(namespace_line, "#ifdef MODULE_IMPORT_NS\n" + namespace_line + "\n#endif", 1)
-nova_init.write_text(source)
-
+rep('''if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then
+  setup_ksu
+  trap cleanup_ksu EXIT
+fi''',
+'''if [ "$KSU" = "1" ] && [ "$PACK_ONLY" != "1" ]; then
+  if [ "$NOVA" = "1" ]; then
+    setup_nova
+    trap cleanup_nova EXIT
+  else
+    setup_ksu
+    trap cleanup_ksu EXIT
+  fi
+fi''', "Nova dispatch")
+rep("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
+'''  make $MAKE_ARGS olddefconfig
+  if [ "$NOVA" = "1" ]; then
+    grep -qx "CONFIG_KPROBES=y" out/.config || { echo "[Nova] CONFIG_KPROBES is not y"; exit 1; }
+    grep -qx "CONFIG_EXT4_FS=y" out/.config || { echo "[Nova] CONFIG_EXT4_FS is not y"; exit 1; }
+    grep -qx "CONFIG_KSU=y" out/.config || { echo "[Nova] CONFIG_KSU is not y"; exit 1; }
+  fi
+  verify_memopt_config''', "post-olddefconfig checks")
 script.write_text(s)
-print(f"[Nova] patched original build script: {script}")
-print(f"[Nova] guarded legacy namespace import: {nova_init}")
-PYEDIT
+
+src = init.read_text()
+pattern = r'(?m)^#if LINUX_VERSION_CODE >= KERNEL_VERSION\(6, 13, 0\)\nMODULE_IMPORT_NS.*?^#endif\n?$'
+m = re.search(pattern, src, re.S)
+if m:
+    block = m.group(0)
+    src = src[:m.start()] + '#ifdef MODULE_IMPORT_NS\n' + block + '#endif /* MODULE_IMPORT_NS */\n' + src[m.end():]
+elif '#ifdef MODULE_IMPORT_NS\n' not in src:
+    raise SystemExit("Nova MODULE_IMPORT_NS block not found")
+init.write_text(src)
+PY
 
 bash -n "$SCRIPT"
-echo "[Nova] helper syntax and patched build script syntax verified"
+echo "[Nova] helper and patched build script syntax verified"
