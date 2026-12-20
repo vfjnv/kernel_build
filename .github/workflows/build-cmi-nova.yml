@@ -100,7 +100,6 @@ jobs:
           grep -F -- '--enable EXT4_FS' ci/enable-nova.sh
           grep -F -- '--disable KPM' ci/enable-nova.sh
           ! grep -F -- '-d CONFIG_KPROBES' ci/enable-nova.sh
-          ! grep -F -- '-e CONFIG_' ci/enable-nova.sh
 
       - name: Integrate Nova into original build script
         run: |
@@ -112,6 +111,14 @@ jobs:
           bash ci/enable-nova.sh
           if ! bash -n work/kernel/build_n0kernel.sh; then
             echo "ERROR: bash -n build_n0kernel.sh failed" >&2
+            exit 1
+          fi
+          if grep -nE '^[[:space:]]*-[ed] CONFIG_' work/kernel/build_n0kernel.sh; then
+            echo "ERROR: invalid scripts/config CONFIG_ prefix remains" >&2
+            exit 1
+          fi
+          if grep -F -- '-d CONFIG_KPROBES' work/kernel/build_n0kernel.sh; then
+            echo "ERROR: CONFIG_KPROBES is still explicitly disabled" >&2
             exit 1
           fi
           echo "=== patched build script Nova hooks ==="
