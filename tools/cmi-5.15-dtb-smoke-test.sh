@@ -83,6 +83,8 @@ s += """
 	touch_vddio_vreg: regulator-touch-vddio {
 		compatible = "regulator-fixed";
 		regulator-name = "disp_vddio_vreg";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
 		enable-active-high;
 		gpio = <&tlmm 69 GPIO_ACTIVE_HIGH>;
 	};
@@ -90,49 +92,51 @@ s += """
 
 /* pm8150a_l1 (vendor ldoc1, 1.8 V) maps to mainline vreg_l1c_1p8. */
 &i2c13 {
-	status = "okay";
-	#address-cells = <1>;
-	#size-cells = <0>;
-	qcom,i2c-touch-active = "st,fts";
+	status = "disabled";
+};
 
-	st_fts@49 {
-		compatible = "st,fts";
-		reg = <0x49>;
-		status = "okay";
+/* The CMI FTS V521 is on GPIO36/37; use the firmware-safe GPIO bit-bang path. */
+&tlmm {
+	cmi_fts_bus_active: cmi-fts-bus-active-state {
+		pins = "gpio36", "gpio37";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+		input-enable;
+	};
+
+	cmi_fts_int_active: cmi-fts-int-active-state {
+		pins = "gpio39";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+		input-enable;
+	};
+
+	cmi_fts_reset_active: cmi-fts-reset-active-state {
+		pins = "gpio38";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+};
+
+/ {
+	cmi_fts_touchscreen: touchscreen {
+		compatible = "xiaomi,cmi-st-fts";
+		i2c-address = <0x49>;
+		sda-gpios = <&tlmm 36 GPIO_ACTIVE_HIGH>;
+		scl-gpios = <&tlmm 37 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&tlmm 38 GPIO_ACTIVE_HIGH>;
 		interrupt-parent = <&tlmm>;
 		interrupts = <39 8>; /* IRQ_TYPE_LEVEL_LOW */
-		vdd-supply = <&vreg_l1c_1p8>;
 		avdd-supply = <&touch_vddio_vreg>;
-		fts,pwr-reg-name = "avdd";
-		fts,bus-reg-name = "vdd";
-		fts,irq-gpio = <&tlmm 39 0x2008>;
-		fts,irq-gpio-name = "fts_irq";
-		fts,irq-flags = <0x2008>;
-		fts,reset-gpio-enable;
-		fts,reset-gpio = <&tlmm 38 0>;
-		fts,reset-gpio-name = "fts_rst";
-		fts,x-max = <1080>;
-		fts,y-max = <2340>;
-		fts,fod-lx = <421>;
-		fts,fod-ly = <1788>;
-		fts,fod-x-size = <238>;
-		fts,fod-y-size = <238>;
-		fts,default-fw-name = "st_fts_j1.ftb";
-		fts,config-array-size = <1>;
-		fts,dump-click-count;
-		fts,support-fod;
-		fts,touch-up-threshold-min = <40>;
-		fts,touch-up-threshold-max = <120>;
-		fts,touch-up-threshold-def = <80>;
-		fts,touch-tolerance-min = <5>;
-		fts,touch-tolerance-max = <35>;
-		fts,touch-tolerance-def = <25>;
-		fts,touch-idletime-min = <0>;
-		fts,touch-idletime-max = <12750>;
-		fts,touch-idletime-def = <12450>;
-		fts,cornerfilter-area-step1 = <100>;
-		fts,cornerfilter-area-step2 = <170>;
-		fts,cornerfilter-area-step3 = <250>;
+		vdd-supply = <&vreg_l1c_1p8>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <2340>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cmi_fts_bus_active &cmi_fts_int_active &cmi_fts_reset_active>;
+		status = "okay";
 	};
 };
 """
