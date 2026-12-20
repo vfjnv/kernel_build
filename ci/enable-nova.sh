@@ -198,6 +198,29 @@ elif '#ifdef MODULE_IMPORT_NS\n' not in src:
 init.write_text(src)
 PY
 
+
+# Linux 4.19 exposes page-table definitions through <linux/mm.h> ->
+# <asm/pgtable.h>; it does not provide the newer <linux/pgtable.h>.
+# <linux/uaccess.h> supplies arm64 untagged_addr() on this kernel.
+python3 - "$NOVA_ROOT/kernel/feature/sucompat.c" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text()
+include = "#include <linux/pgtable.h>\\n"
+if s.count(include) != 1:
+    raise SystemExit("[Nova] expected exactly one linux/pgtable.h include in sucompat.c")
+if s.count("#include <linux/mm.h>") != 1:
+    raise SystemExit("[Nova] expected linux/mm.h include in sucompat.c")
+if s.count("#include <linux/uaccess.h>") != 1:
+    raise SystemExit("[Nova] expected linux/uaccess.h include in sucompat.c")
+s = s.replace(include, "", 1)
+p.write_text(s)
+if "#include <linux/pgtable.h>" in s:
+    raise SystemExit("[Nova] linux/pgtable.h compatibility removal failed")
+print("[Nova] Linux 4.19 sucompat header compatibility patch applied")
+PY
+
 if ! bash -n "$SCRIPT"; then
   echo "[Nova] bash -n build_n0kernel.sh FAILED" >&2
   exit 1
