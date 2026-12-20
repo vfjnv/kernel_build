@@ -1,0 +1,36 @@
+name: CMI 5.15 downstream DTS port audit (NOT FLASHABLE)
+
+on:
+  push:
+    branches: [cmi-5.15-port-preflight]
+    paths:
+      - 'tools/cmi-5.15-port-audit.sh'
+      - '.github/workflows/cmi-5.15-port-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout audit scripts
+        uses: actions/checkout@v4
+      - name: Install audit dependencies
+        run: sudo apt-get update && sudo apt-get install -y curl unzip python3
+      - name: Compare CMI vendor DTS dependencies with 5.15 target
+        run: |
+          set -euxo pipefail
+          bash tools/cmi-5.15-port-audit.sh | tee cmi-port-audit.log
+      - name: Upload port audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: CMI-5.15-PORT-AUDIT-NOT-FLASHABLE
+          path: |
+            out/cmi-5.15-port-audit.json
+            out/cmi-5.15-port-audit.txt
+            cmi-port-audit.log
+          if-no-files-found: error
+          retention-days: 30
