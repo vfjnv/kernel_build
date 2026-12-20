@@ -219,7 +219,26 @@ s = "".join(line for line in lines if line.strip() != "#include <linux/pgtable.h
 p.write_text(s)
 if "#include <linux/pgtable.h>" in s:
     raise SystemExit("[Nova] linux/pgtable.h compatibility removal failed")
-print("[Nova] Linux 4.19 sucompat header compatibility patch applied")
+
+# Linux 4.19 has strncpy_from_user(), but not the later
+# strncpy_from_user_nofault() API. Keep the two pathname probes compatible
+# with the same API already used by this file's execve path.
+if s.count("strncpy_from_user_nofault(path, *filename_user, sizeof(path));") != 2:
+    raise SystemExit("[Nova] expected exactly two nofault pathname copies")
+s = s.replace(
+    "strncpy_from_user_nofault(path, *filename_user, sizeof(path));",
+    "if (strncpy_from_user(path, *filename_user, sizeof(path)) < 0)\\n        goto do_orig_facessat;",
+    1
+)
+s = s.replace(
+    "strncpy_from_user_nofault(path, *filename_user, sizeof(path));",
+    "if (strncpy_from_user(path, *filename_user, sizeof(path)) < 0)\\n        goto do_orig_stat;",
+    1
+)
+if "strncpy_from_user_nofault" in s:
+    raise SystemExit("[Nova] nofault API remains in sucompat.c")
+p.write_text(s)
+print("[Nova] Linux 4.19 sucompat header and uaccess compatibility patches applied")
 PY
 
 if ! bash -n "$SCRIPT"; then
