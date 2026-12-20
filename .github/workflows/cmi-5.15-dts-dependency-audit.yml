@@ -1,0 +1,33 @@
+name: CMI 5.15 DTS dependency audit (no flash image)
+
+on:
+  push:
+    branches: [cmi-5.15-port-preflight]
+    paths:
+      - 'tools/cmi-5.15-dts-dependency-audit.sh'
+      - '.github/workflows/cmi-5.15-dts-dependency-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dts-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout build repository
+        uses: actions/checkout@v4
+      - name: Compare CMI vendor DTS references with mainline 5.15
+        run: |
+          set -euxo pipefail
+          bash tools/cmi-5.15-dts-dependency-audit.sh | tee dts-audit-console.log
+      - name: Upload dependency report
+        uses: actions/upload-artifact@v4
+        with:
+          name: CMI-5.15-DTS-dependency-audit-NOT-FLASHABLE
+          path: |
+            CMI-5.15-DTS-DEPENDENCY-AUDIT.md
+            dts-audit-console.log
+          if-no-files-found: error
+          retention-days: 30
