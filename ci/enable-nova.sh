@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "\${KERNEL_ROOT:?KERNEL_ROOT must point to the extracted N0kernel source}"
+test -n "$KERNEL_ROOT" || { echo "KERNEL_ROOT is required"; exit 1; }
 ROOT="$(cd "$KERNEL_ROOT" && pwd)"
 SCRIPT="$ROOT/build_n0kernel.sh"
 NOVA_ROOT="$ROOT/SukiSU-Nova-main"
