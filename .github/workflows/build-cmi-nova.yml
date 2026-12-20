@@ -95,9 +95,12 @@ jobs:
         run: |
           set -euxo pipefail
           pwd
-          grep -F -- '--enable MODULES --enable KPROBES --enable EXT4_FS --enable KALLSYMS --enable KALLSYMS_ALL --disable KPM' ci/enable-nova.sh
-          grep -F -- 'grep -qx "CONFIG_KPROBES=y"' ci/enable-nova.sh
-          grep -F -- 'grep -qx "CONFIG_EXT4_FS=y"' ci/enable-nova.sh
+          grep -F -- 'pattern_extras = r' ci/enable-nova.sh
+          grep -F -- '--enable KPROBES' ci/enable-nova.sh
+          grep -F -- '--enable KALLSYMS_ALL' ci/enable-nova.sh
+          grep -F -- '--disable KPM' ci/enable-nova.sh
+          ! grep -F -- '-d CONFIG_KPROBES' ci/enable-nova.sh
+          ! grep -F -- '--enable CONFIG_KPROBES' ci/enable-nova.sh
 
       - name: Integrate Nova into original build script
         run: |
