@@ -86,6 +86,7 @@ s += """
 	vdda-pll-max-microamp = <18800>;
 };
 """
+s += """
 /* CMI fuel gauge on QUP SE15; the 5.15 tree has native ti,bq27z561 support. */
 &i2c15 {
 	status = "okay";
