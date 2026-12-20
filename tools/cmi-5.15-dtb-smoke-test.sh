@@ -86,6 +86,19 @@ s += """
 	vdda-pll-max-microamp = <18800>;
 };
 """
+/* CMI fuel gauge on QUP SE15; the 5.15 tree has native ti,bq27z561 support. */
+&i2c15 {
+	status = "okay";
+
+	bq27z561@55 {
+		compatible = "ti,bq27z561";
+		reg = <0x55>;
+		bq,charge-full-design = <4500000>;
+		bq,recharge-voltage = <4380>;
+		status = "okay";
+	};
+};
+"""
 # CMI stock touch controller: ST FTS at QUP SE13, address 0x49.
 s += """
 / {
