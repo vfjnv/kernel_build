@@ -170,7 +170,7 @@ script.write_text(s)
 # Validate only the function we intentionally replaced. Other upstream
 # scripts/config calls are outside this Nova change and must not block it.
 extras_start = s.find("apply_config_extras() {")
-extras_end = s.find("\\n}", extras_start)
+extras_end = s.find("\n}", extras_start)
 if extras_start < 0 or extras_end < 0:
     raise SystemExit("[Nova] cannot locate patched apply_config_extras() for validation")
 extras_body = s[extras_start:extras_end + 2]
