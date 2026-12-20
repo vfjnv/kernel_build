@@ -77,6 +77,75 @@ s += """
 	vdda-pll-max-microamp = <18800>;
 };
 """
+# CMI stock touch controller: ST FTS at QUP SE13, address 0x49.
+s += """
+/ {
+	touch_vddio_vreg: regulator-touch-vddio {
+		compatible = "regulator-fixed";
+		regulator-name = "disp_vddio_vreg";
+		enable-active-high;
+		gpio = <&tlmm 69 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+&apps_rsc {
+	pm8150-rpmh-regulators {
+		vreg_l1a_1p8: ldo1 {
+			regulator-name = "pm8150a_l1";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+	};
+};
+
+&i2c13 {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+	qcom,i2c-touch-active = "st,fts";
+
+	st_fts@49 {
+		compatible = "st,fts";
+		reg = <0x49>;
+		status = "okay";
+		interrupt-parent = <&tlmm>;
+		interrupts = <39 IRQ_TYPE_LEVEL_LOW>;
+		vdd-supply = <&vreg_l1a_1p8>;
+		avdd-supply = <&touch_vddio_vreg>;
+		fts,pwr-reg-name = "avdd";
+		fts,bus-reg-name = "vdd";
+		fts,irq-gpio = <&tlmm 39 0x2008>;
+		fts,irq-gpio-name = "fts_irq";
+		fts,irq-flags = <0x2008>;
+		fts,reset-gpio-enable;
+		fts,reset-gpio = <&tlmm 38 0>;
+		fts,reset-gpio-name = "fts_rst";
+		fts,x-max = <1080>;
+		fts,y-max = <2340>;
+		fts,fod-lx = <421>;
+		fts,fod-ly = <1788>;
+		fts,fod-x-size = <238>;
+		fts,fod-y-size = <238>;
+		fts,default-fw-name = "st_fts_j1.ftb";
+		fts,config-array-size = <1>;
+		fts,dump-click-count;
+		fts,support-fod;
+		fts,touch-up-threshold-min = <40>;
+		fts,touch-up-threshold-max = <120>;
+		fts,touch-up-threshold-def = <80>;
+		fts,touch-tolerance-min = <5>;
+		fts,touch-tolerance-max = <35>;
+		fts,touch-tolerance-def = <25>;
+		fts,touch-idletime-min = <0>;
+		fts,touch-idletime-max = <12750>;
+		fts,touch-idletime-def = <12450>;
+		fts,cornerfilter-area-step1 = <100>;
+		fts,cornerfilter-area-step2 = <170>;
+		fts,cornerfilter-area-step3 = <250>;
+	};
+};
+"""
 s = s.replace('/dts-v1/;', '/dts-v1/;\n\n#include <dt-bindings/gpio/gpio.h>', 1)
 Path("arch/arm64/boot/dts/qcom/cmi-5.15.dts").write_text(s)
 PY
