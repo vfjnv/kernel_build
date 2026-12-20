@@ -209,7 +209,7 @@ s += """
 	vdds-supply = <&vreg_l5a_0p875>;
 };
 """
-# This is an experimental panel candidate: its command table is inherited from the CAS J1S port and needs CMI hardware validation.
+# The J1S command table is reconstructed from the CMI stock DTBO; the 5.15 MSM host lacks DSC support, so display still needs hardware validation.
 s = s.replace('/dts-v1/;', '/dts-v1/;\n\n#include <dt-bindings/gpio/gpio.h>', 1)
 Path("arch/arm64/boot/dts/qcom/cmi-5.15.dts").write_text(s)
 PY
