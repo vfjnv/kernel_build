@@ -30,7 +30,7 @@ rep("KSU=0; PACK_ONLY=0; LOCAL_AK3=0", "KSU=0; NOVA=0; PACK_ONLY=0; LOCAL_AK3=0"
 rep("    --ksu)       KSU=1;;", "    --ksu)       KSU=1;;\n    --nova)      KSU=1; NOVA=1;;", "Nova option")
 rep('OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
     'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi', "Nova suffix")
-pattern_extras = r'(?ms)^apply_config_extras\\(\\) \\{.*?^\\}'
+pattern_extras = r'(?ms)^apply_config_extras\(\) \{.*?^\}'
 new_extras = r'''apply_config_extras() {
   scripts/config --file out/.config \\
     --enable LTO_CLANG \\
