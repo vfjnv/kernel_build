@@ -13,6 +13,11 @@ test -f "$SCRIPT"
 test -f "$NOVA_ROOT/kernel/Kconfig"
 test -f "$NOVA_ROOT/kernel/Kbuild"
 
+echo "[Nova] Original build_n0kernel.sh relevant lines:"
+grep -nE 'KPROBES|EXT4_FS|apply_config_extras|apply_ksu_switch' "$SCRIPT" || true
+echo "[Nova] Original apply_config_extras() and apply_ksu_switch() definitions:"
+sed -n '/^apply_config_extras() {/,/^}/p; /^apply_ksu_switch() {/,/^}/p' "$SCRIPT"
+
 python3 - "$SCRIPT" "$NOVA_ROOT/kernel/core/init.c" "$NOVA_ROOT/kernel/Kconfig" <<'PY'
 from pathlib import Path
 import re, sys
@@ -64,39 +69,37 @@ new_extras = """apply_config_extras() {
 }"""
 s = s[:start] + new_extras + s[end:]
 
-old_switch = r'''apply_ksu_switch() {
-  if [ "$KSU" = "1" ]; then
-    scripts/config --file out/.config \
-      -e KSU \
-      -e KSU_SUSFS \
-      -e KSU_SUSFS_SUS_OVERLAYFS \
-      -e CONFIG_KSU_SUSFS_SUS_SU \
-      -d KPM
-  else
-    scripts/config --file out/.config -d KSU
-  fi
-}'''
-new = r'''apply_ksu_switch() {
+# Replace apply_ksu_switch by function boundaries too; do not depend on upstream formatting.
+start = s.find("apply_ksu_switch() {")
+if start < 0:
+    raise SystemExit("[Nova] apply_ksu_switch() start not found")
+end = s.find("\n}", start)
+if end < 0:
+    raise SystemExit("[Nova] apply_ksu_switch() closing brace not found")
+end += 2
+print("[Nova] Original apply_ksu_switch():")
+print(s[start:end])
+new_switch = """apply_ksu_switch() {
   if [ "$NOVA" = "1" ]; then
-    scripts/config --file out/.config \
-      --enable MODULES \
-      --enable KPROBES \
-      --enable EXT4_FS \
-      --enable KSU \
-      --enable KALLSYMS \
+    scripts/config --file out/.config \\
+      --enable MODULES \\
+      --enable KPROBES \\
+      --enable EXT4_FS \\
+      --enable KSU \\
+      --enable KALLSYMS \\
       --disable KPM
   elif [ "$KSU" = "1" ]; then
-    scripts/config --file out/.config \
-      --enable KSU \
-      --enable KSU_SUSFS \
-      --enable KSU_SUSFS_SUS_OVERLAYFS \
-      --enable KSU_SUSFS_SUS_SU \
+    scripts/config --file out/.config \\
+      --enable KSU \\
+      --enable KSU_SUSFS \\
+      --enable KSU_SUSFS_SUS_OVERLAYFS \\
+      --enable KSU_SUSFS_SUS_SU \\
       --disable KPM
   else
     scripts/config --file out/.config --disable KSU
   fi
-}'''
-rep(old_switch, new_switch, "Nova config switch")
+}"""
+s = s[:start] + new_switch + s[end:]
 
 nova = r'''setup_nova() {
   echo "[Nova] Integrating supplied Nova source"
