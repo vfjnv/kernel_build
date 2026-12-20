@@ -48,7 +48,7 @@ from pathlib import Path
 p = Path("drivers/gpu/drm/panel/panel-j1s.c")
 s = p.read_text()
 old = '{ .compatible = "cas,j1s-42-02-0a" },'
-new = old + '\\n\\t{ .compatible = "xiaomi,cmi-j1s-42-02-02" },'
+new = old + '\n\t{ .compatible = "xiaomi,cmi-j1s-42-02-02" },'
 assert old in s, "J1S panel compatible table changed unexpectedly"
 s = s.replace(old, new, 1)
 p.write_text(s)
@@ -97,8 +97,6 @@ make ARCH=arm64 LLVM=1 -j2 drivers/gpu/drm/drm_notifier_mi.o 2>&1 | tee -a "$LOG
 RC_DRM=${PIPESTATUS[0]}
 make ARCH=arm64 LLVM=1 -j2 drivers/gpu/drm/panel/panel-j1s.o 2>&1 | tee -a "$LOG"
 RC_PANEL=${PIPESTATUS[0]}
-set -e
-
 set -e
 
 {
