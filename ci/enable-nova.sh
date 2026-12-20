@@ -30,8 +30,33 @@ rep("KSU=0; PACK_ONLY=0; LOCAL_AK3=0", "KSU=0; NOVA=0; PACK_ONLY=0; LOCAL_AK3=0"
 rep("    --ksu)       KSU=1;;", "    --ksu)       KSU=1;;\n    --nova)      KSU=1; NOVA=1;;", "Nova option")
 rep('OUT_SUFFIX=""\n[ "$KSU" = "1" ] && OUT_SUFFIX="_sukisu-ultra-v3.2.0"',
     'OUT_SUFFIX=""\nif [ "$NOVA" = "1" ]; then OUT_SUFFIX="_sukisu-nova"; elif [ "$KSU" = "1" ]; then OUT_SUFFIX="_sukisu-ultra-v3.2.0"; fi', "Nova suffix")
-rep("apply_config_extras() {\n  scripts/config --file out/.config \\\n",
-    'apply_config_extras() {\n  if [ "$NOVA" = "1" ]; then\n    scripts/config --file out/.config -e CONFIG_MODULES -e CONFIG_KPROBES -e CONFIG_EXT4_FS\n  else\n    scripts/config --file out/.config -d CONFIG_KPROBES\n  fi\n  scripts/config --file out/.config \\\n', "KPROBES mode switch")
+pattern_extras = r'(?ms)^apply_config_extras\\(\\) \\{.*?^\\}'
+new_extras = r'''apply_config_extras() {
+  scripts/config --file out/.config \\
+    --enable LTO_CLANG \\
+    --enable KALLSYMS \\
+    --enable KALLSYMS_ALL \\
+    --enable LD_DEAD_CODE_DATA_ELIMINATION \\
+    --enable MODULES \\
+    --enable MODULE_FORCE_LOAD \\
+    --enable KPROBES \\
+    --enable EXT4_FS \\
+    --disable KPM
+
+  make $MAKE_ARGS olddefconfig
+
+  scripts/config --file out/.config \\
+    --enable KPROBES \\
+    --enable EXT4_FS
+
+  make $MAKE_ARGS olddefconfig
+
+  grep -E "^(CONFIG_(MODULES|KPROBES|EXT4_FS|KSU|KALLSYMS|KALLSYMS_ALL)=y|# CONFIG_KPM is not set)$" out/.config
+}'''
+s, count = re.subn(pattern_extras, lambda m: new_extras, s, count=1)
+if count != 1:
+    raise SystemExit(f"apply_config_extras replacement expected once, got {count}")
+
 old_switch = r'''apply_ksu_switch() {
   if [ "$KSU" = "1" ]; then
     scripts/config --file out/.config \
@@ -39,7 +64,7 @@ old_switch = r'''apply_ksu_switch() {
       -e KSU_SUSFS \
       -e KSU_SUSFS_SUS_OVERLAYFS \
       -e CONFIG_KSU_SUSFS_SUS_SU \
-      -d CONFIG_KPM
+      -d KPM
   else
     scripts/config --file out/.config -d KSU
   fi
@@ -130,39 +155,6 @@ rep("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
   fi
   verify_memopt_config
 ''' , "post-olddefconfig final force and verification")
-script.write_text(s)
-
-# Nova KPM defaults to y upstream; make the safe non-KPM build the explicit default.
-k = nova_kconfig.read_text()
-pattern_kpm = r'(?ms)(^config KPM\n.*?^\s*default )y(\s*$)'
-k2, count = re.subn(pattern_kpm, r'\1n\2', k)
-if count != 1:
-    raise SystemExit(f"Nova KPM default: expected one block, got {count}")
-nova_kconfig.write_text(k2)
-
-src = init.read_text()
-pattern = r'(?m)^#if LINUX_VERSION_CODE >= KERNEL_VERSION\(6, 13, 0\)\nMODULE_IMPORT_NS.*?^#endif\n?$'
-m = re.search(pattern, src, re.S)
-if m:
-    block = m.group(0)
-    src = src[:m.start()] + '#ifdef MODULE_IMPORT_NS\n' + block + '#endif /* MODULE_IMPORT_NS */\n' + src[m.end():]
-elif '#ifdef MODULE_IMPORT_NS\n' not in src:
-    raise SystemExit("Nova MODULE_IMPORT_NS block not found")
-init.write_text(src)
-PY
-
-bash -n "$SCRIPT"
-echo "[Nova] helper and patched build script syntax verified"
- out/.config
-    grep -qx "CONFIG_MODULES=y" out/.config || { echo "[Nova] CONFIG_MODULES is not y"; exit 1; }
-    grep -qx "CONFIG_KPROBES=y" out/.config || { echo "[Nova] CONFIG_KPROBES is not y"; exit 1; }
-    grep -qx "CONFIG_EXT4_FS=y" out/.config || { echo "[Nova] CONFIG_EXT4_FS is not y"; exit 1; }
-    grep -qx "CONFIG_KSU=y" out/.config || { echo "[Nova] CONFIG_KSU is not y"; exit 1; }
-    grep -qx "CONFIG_KALLSYMS=y" out/.config || { echo "[Nova] CONFIG_KALLSYMS is not y"; exit 1; }
-    grep -qx "CONFIG_KALLSYMS_ALL=y" out/.config || { echo "[Nova] CONFIG_KALLSYMS_ALL is not y"; exit 1; }
-    grep -qx "# CONFIG_KPM is not set" out/.config || { echo "[Nova] CONFIG_KPM unexpectedly enabled"; exit 1; }
-  fi
-  verify_memopt_config''', "post-olddefconfig checks")
 script.write_text(s)
 
 # Nova KPM defaults to y upstream; make the safe non-KPM build the explicit default.
