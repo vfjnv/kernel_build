@@ -23,7 +23,7 @@ test -n "$SRC_DIR"
 mv "$SRC_DIR" "$KERNEL_DIR"
 
 echo "[2/7] Generate CMI device tree and symbol-enabled DTB" | tee -a "$LOG"
-KERNEL_SRC="$KERNEL_DIR" bash "$REPO_ROOT/tools/cmi-5.15-dtb-smoke-test.sh" 2>&1 | tee -a "$LOG"
+SKIP_DTB_MAKE=1 KERNEL_SRC="$KERNEL_DIR" bash "$REPO_ROOT/tools/cmi-5.15-dtb-smoke-test.sh" 2>&1 | tee -a "$LOG"
 
 echo "[3/7] Import firmware-safe FTS driver and add CMI panel match" | tee -a "$LOG"
 cd "$KERNEL_DIR"
