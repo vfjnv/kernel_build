@@ -1,0 +1,88 @@
+name: Linux 5.15 CAS baseline cloud build (NOT CMI flashable)
+
+on:
+  push:
+    branches: [cmi-5.15-port-preflight]
+    paths:
+      - '.github/workflows/preflight-5.15.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-baseline:
+    name: Build ACK 5.15.195 baseline for toolchain validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Install build dependencies
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates clang-18 lld-18 llvm-18 \
+            flex git libelf-dev libncurses-dev libssl-dev python3 rsync \
+            device-tree-compiler zstd
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+          /usr/lib/llvm-18/bin/clang --version
+          /usr/lib/llvm-18/bin/ld.lld --version
+
+      - name: Fetch pinned 5.15 source and verify target boundaries
+        run: |
+          set -euxo pipefail
+          mkdir -p work
+          curl -fL --retry 5 --retry-delay 3 \
+            "https://codeload.github.com/ClEirayiya/MI10U_5.15/zip/630f471da31de581bc8651b90088ee3e6fd214207f7c06e053ef82edb27d1c3d" \
+            -o work/source.zip
+          unzip -q work/source.zip -d work
+          mv work/MI10U_5.15-* work/kernel
+          cd work/kernel
+          grep -q '^VERSION = 5$' Makefile
+          grep -q '^PATCHLEVEL = 15$' Makefile
+          grep -q '^SUBLEVEL = 195$' Makefile
+          test -f arch/arm64/boot/dts/qcom/cas-5.15.dts
+          if find arch/arm64/boot/dts -iname '*cmi*.dts' -o -iname '*cmi*.dtsi' | grep -q .; then
+            echo "Unexpected CMI DTS found; review the source tree before changing this workflow."
+            exit 1
+          fi
+          test -f cas-extras/config/cas-a131b.config
+          echo "Pinned source commit: 630f471da31de581bc8651b90088ee3e6fd214207f7c06e053ef82edb27d1c3d" | tee ../source-metadata.txt
+          echo "Source is CAS-only at this stage; this job is a compiler/build smoke test, not a CMI build." | tee -a ../source-metadata.txt
+
+      - name: Configure ACK 5.15 CAS baseline
+        working-directory: work/kernel
+        run: |
+          set -euxo pipefail
+          mkdir -p out
+          cp cas-extras/config/cas-a131b.config out/.config
+          make O=out ARCH=arm64 LLVM=1 olddefconfig
+          grep -qx 'CONFIG_DRM_PANEL_J1S=y' out/.config
+          grep -qx 'CONFIG_DRM_MSM=y' out/.config
+          grep -E '^(CONFIG_LOCALVERSION=|CONFIG_DRM_PANEL_J1S=|CONFIG_DRM_MSM=|CONFIG_EFI=)' out/.config | tee ../../config-summary.txt
+
+      - name: Cloud compile Linux 5.15 Image
+        working-directory: work/kernel
+        run: |
+          set -euxo pipefail
+          make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 Image 2>&1 | tee ../../compile.log
+          test -s out/arch/arm64/boot/Image
+          file out/arch/arm64/boot/Image | tee ../../image-file.txt
+          sha256sum out/arch/arm64/boot/Image | tee ../../image-sha256.txt
+
+      - name: Upload baseline build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ACK-5.15.195-CAS-baseline-NOT-CMI
+          path: |
+            work/kernel/out/arch/arm64/boot/Image
+            work/kernel/out/.config
+            source-metadata.txt
+            config-summary.txt
+            compile.log
+            image-file.txt
+            image-sha256.txt
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 0
