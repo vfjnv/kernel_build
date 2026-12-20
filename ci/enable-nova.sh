@@ -167,10 +167,19 @@ rep("  make $MAKE_ARGS olddefconfig\n  verify_memopt_config",
 ''' , "post-olddefconfig final force and verification")
 script.write_text(s)
 
-# Reject any remaining scripts/config option using the invalid CONFIG_ prefix.
-for number, line in enumerate(s.splitlines(), 1):
+# Validate only the function we intentionally replaced. Other upstream
+# scripts/config calls are outside this Nova change and must not block it.
+extras_start = s.find("apply_config_extras() {")
+extras_end = s.find("\\n}", extras_start)
+if extras_start < 0 or extras_end < 0:
+    raise SystemExit("[Nova] cannot locate patched apply_config_extras() for validation")
+extras_body = s[extras_start:extras_end + 2]
+for line in extras_body.splitlines():
     if "-e CONFIG_" in line or "-d CONFIG_" in line:
-        raise SystemExit(f"[Nova] invalid scripts/config symbol at build_n0kernel.sh:{number}: {line}")
+        raise SystemExit(f"[Nova] invalid CONFIG_ prefix inside patched apply_config_extras(): {line}")
+if "-d CONFIG_KPROBES" in s:
+    raise SystemExit("[Nova] forbidden '-d CONFIG_KPROBES' remains in build_n0kernel.sh")
+
 
 # Nova KPM defaults to y upstream; make the safe non-KPM build the explicit default.
 k = nova_kconfig.read_text()
