@@ -98,7 +98,7 @@ jobs:
           ls -la
           git status --short --branch
           chmod +x ci/enable-nova.sh
-          KERNEL_ROOT="$GITHUB_WORKSPACE/work/kernel" ci/enable-nova.sh
+          bash ci/enable-nova.sh
           echo "=== patched build script Nova hooks ==="
           grep -nE -- '--nova|NOVA=|CONFIG_KPROBES|CONFIG_EXT4_FS|setup_nova|cleanup_nova' work/kernel/build_n0kernel.sh
           bash -n work/kernel/build_n0kernel.sh
