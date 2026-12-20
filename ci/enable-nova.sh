@@ -207,14 +207,16 @@ from pathlib import Path
 import sys
 p = Path(sys.argv[1])
 s = p.read_text()
-include = "#include <linux/pgtable.h>\\n"
-if s.count(include) != 1:
+import re
+if s.count("#include <linux/pgtable.h>") != 1:
     raise SystemExit("[Nova] expected exactly one linux/pgtable.h include in sucompat.c")
 if s.count("#include <linux/mm.h>") != 1:
     raise SystemExit("[Nova] expected linux/mm.h include in sucompat.c")
 if s.count("#include <linux/uaccess.h>") != 1:
     raise SystemExit("[Nova] expected linux/uaccess.h include in sucompat.c")
-s = s.replace(include, "", 1)
+s, count = re.subn(r"(?m)^#include <linux/pgtable\\.h>\\r?\\n", "", s)
+if count != 1:
+    raise SystemExit(f"[Nova] expected to remove one pgtable include line, removed {count}")
 p.write_text(s)
 if "#include <linux/pgtable.h>" in s:
     raise SystemExit("[Nova] linux/pgtable.h compatibility removal failed")
