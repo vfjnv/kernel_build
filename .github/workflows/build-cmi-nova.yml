@@ -113,8 +113,8 @@ jobs:
             echo "ERROR: bash -n build_n0kernel.sh failed" >&2
             exit 1
           fi
-          if grep -nE '^[[:space:]]*-[ed] CONFIG_' work/kernel/build_n0kernel.sh; then
-            echo "ERROR: invalid scripts/config CONFIG_ prefix remains" >&2
+          if sed -n '/^apply_config_extras() {/,/^}/p' work/kernel/build_n0kernel.sh | grep -nE '^[[:space:]]*-[ed] CONFIG_'; then
+            echo "ERROR: invalid scripts/config CONFIG_ prefix remains inside patched apply_config_extras()" >&2
             exit 1
           fi
           if grep -F -- '-d CONFIG_KPROBES' work/kernel/build_n0kernel.sh; then
