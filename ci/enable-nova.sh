@@ -227,12 +227,12 @@ if s.count("strncpy_from_user_nofault(path, *filename_user, sizeof(path));") != 
     raise SystemExit("[Nova] expected exactly two nofault pathname copies")
 s = s.replace(
     "strncpy_from_user_nofault(path, *filename_user, sizeof(path));",
-    "if (strncpy_from_user(path, *filename_user, sizeof(path)) < 0)\\n        goto do_orig_facessat;",
+    "if (strncpy_from_user(path, *filename_user, sizeof(path)) < 0)\n        goto do_orig_facessat;",
     1
 )
 s = s.replace(
     "strncpy_from_user_nofault(path, *filename_user, sizeof(path));",
-    "if (strncpy_from_user(path, *filename_user, sizeof(path)) < 0)\\n        goto do_orig_stat;",
+    "if (strncpy_from_user(path, *filename_user, sizeof(path)) < 0)\n        goto do_orig_stat;",
     1
 )
 if "strncpy_from_user_nofault" in s:
