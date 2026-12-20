@@ -1,0 +1,42 @@
+name: CMI 5.15 full kernel Image and DTB build
+
+on:
+  push:
+    branches: [cmi-5.15-port-preflight]
+    paths:
+      - tools/cmi-5.15-full-build.sh
+      - tools/cmi-5.15-dtb-smoke-test.sh
+      - .github/workflows/cmi-5.15-full-build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout build scripts
+        uses: actions/checkout@v4
+
+      - name: Install LLVM 18 and kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev libncurses-dev clang lld llvm dwarves cpio kmod rsync python3 python3-pip device-tree-compiler zstd xz-utils curl unzip gcc-aarch64-linux-gnu
+
+      - name: Confirm compiler
+        run: |
+          clang --version
+          ld.lld --version
+          pahole --version
+
+      - name: Build CMI kernel Image and DTB
+        run: bash tools/cmi-5.15-full-build.sh
+
+      - name: Upload CMI 5.15 build outputs (not flashable)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CMI-5.15-FULL-IMAGE-DTB-NOT-FLASHABLE
+          path: out/full-build/
+          if-no-files-found: warn
