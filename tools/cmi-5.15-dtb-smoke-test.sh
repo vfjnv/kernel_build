@@ -47,6 +47,36 @@ s += """
 	};
 };
 """
+# Map the CMI UFS rails from the vendor overlay to mainline MTP regulator labels.
+old_l17 = 'regulator-min-microvolt = <2856000>;\\n\\t\\t\\tregulator-max-microvolt = <3008000>;'
+new_l17 = 'regulator-min-microvolt = <2504000>;\\n\\t\\t\\tregulator-max-microvolt = <2950000>;'
+assert old_l17 in s, "Could not locate the MTP LDO17 range for CMI UFS mapping"
+s = s.replace(old_l17, new_l17, 1)
+s += """
+/*
+ * CMI UFS rail mapping from cmi-sm8250 common DTS:
+ * pm8150_l17 -> mainline vreg_l17a_3p0 (2.504-2.950 V)
+ * pm8150_l6  -> vreg_l6a_1p2; pm8150_s4 -> vreg_s4a_1p8
+ * pm8150_l5  -> vreg_l5a_0p875; pm8150_l9 -> vreg_l9a_1p2
+ */
+&ufs_mem_hc {
+	status = "okay";
+	vcc-supply = <&vreg_l17a_3p0>;
+	vcc-max-microamp = <800000>;
+	vccq-supply = <&vreg_l6a_1p2>;
+	vccq-max-microamp = <800000>;
+	vccq2-supply = <&vreg_s4a_1p8>;
+	vccq2-max-microamp = <800000>;
+};
+
+&ufs_mem_phy {
+	status = "okay";
+	vdda-phy-supply = <&vreg_l5a_0p875>;
+	vdda-max-microamp = <89900>;
+	vdda-pll-supply = <&vreg_l9a_1p2>;
+	vdda-pll-max-microamp = <18800>;
+};
+"""
 s = s.replace('/dts-v1/;', '/dts-v1/;\n\n#include <dt-bindings/gpio/gpio.h>', 1)
 Path("arch/arm64/boot/dts/qcom/cmi-5.15.dts").write_text(s)
 PY
