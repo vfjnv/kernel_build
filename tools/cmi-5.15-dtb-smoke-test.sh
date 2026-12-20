@@ -99,6 +99,38 @@ s += """
 	};
 };
 """
+s += """
+/* CMI uses the primary USB-C controller in OTG / USB2-only mode. */
+&usb_1 {
+	status = "okay";
+};
+
+&usb_1_dwc3 {
+	status = "okay";
+	dr_mode = "otg";
+	maximum-speed = "high-speed";
+};
+
+&usb_1_hsphy {
+	status = "okay";
+};
+
+&usb_1_qmpphy {
+	status = "disabled";
+};
+
+&usb_2 {
+	status = "disabled";
+};
+
+&usb_2_hsphy {
+	status = "disabled";
+};
+
+&usb_2_qmpphy {
+	status = "disabled";
+};
+"""
 # CMI stock touch controller: ST FTS at QUP SE13, address 0x49.
 s += """
 / {
