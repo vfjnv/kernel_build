@@ -66,6 +66,17 @@ s = s.replace(
 p.write_text(s)
 PY
 
+echo "[3b] Add the CMI J1S panel compatible" | tee -a "$LOG"
+python3 - <<'PY'
+from pathlib import Path
+p = Path("drivers/gpu/drm/panel/panel-j1s.c")
+s = p.read_text()
+old = '{ .compatible = "cas,j1s-42-02-0a" },'
+new = old + '\n\t{ .compatible = "xiaomi,cmi-j1s-42-02-02" },'
+assert old in s, "J1S panel compatible table changed unexpectedly"
+p.write_text(s.replace(old, new, 1))
+PY
+
 echo "[4/6] Wire Kconfig and Makefile" | tee -a "$LOG"
 if ! grep -q 'config TOUCHSCREEN_FTS_CMI' drivers/input/touchscreen/Kconfig; then
 cat >> drivers/input/touchscreen/Kconfig <<'EOF'
