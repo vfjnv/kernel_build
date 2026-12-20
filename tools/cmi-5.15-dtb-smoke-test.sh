@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+REPO_ROOT="$(pwd)"
+OUT_DIR="$REPO_ROOT/out"
+mkdir -p "$OUT_DIR"
+
 TARGET_REPO="ClEirayiya/MI10U_5.15"
 TARGET_REF="630f471da31de581bc8651b90088ee3e6fd214207f7c06e053ef82edb27d1c3d"
 
@@ -214,6 +218,15 @@ make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j2 dtbs
 
 test -s arch/arm64/boot/dts/qcom/cmi-5.15.dtb
 dtc -I dtb -O dts arch/arm64/boot/dts/qcom/cmi-5.15.dtb > cmi-5.15-built.dts
+# Build a second copy with dtc -@ so the CMI stock DTBO can resolve __symbols__.
+KSRC="$(pwd)"
+cd arch/arm64/boot/dts/qcom
+gcc -E -P -x assembler-with-cpp -nostdinc -undef -D__DTS__ \
+  -I "$KSRC/include" -I . -o "$OUT_DIR/cmi-5.15.pp" cmi-5.15.dts
+dtc -@ -I dts -O dtb -o "$OUT_DIR/cmi-5.15-sym.dtb" "$OUT_DIR/cmi-5.15.pp"
+fdtget -t s "$OUT_DIR/cmi-5.15-sym.dtb" /__symbols__ i2c13 >/dev/null
+fdtget -t s "$OUT_DIR/cmi-5.15-sym.dtb" /__symbols__ dsi0 >/dev/null
+cd "$KSRC"
 grep -q 'Xiaomi Mi 10 Pro (cmi)' cmi-5.15-built.dts
 grep -q 'xiaomi,cmi' cmi-5.15-built.dts
 mkdir -p ../../out
@@ -221,3 +234,4 @@ cp arch/arm64/boot/dts/qcom/cmi-5.15.dtb ../../out/
 cp arch/arm64/boot/dts/qcom/cmi-5.15.dts ../../out/
 cp cmi-5.15-built.dts ../../out/
 sha256sum ../../out/cmi-5.15.dtb | tee ../../out/SHA256SUMS.txt
+sha256sum "$OUT_DIR/cmi-5.15-sym.dtb" | tee -a "$OUT_DIR/SHA256SUMS.txt"
